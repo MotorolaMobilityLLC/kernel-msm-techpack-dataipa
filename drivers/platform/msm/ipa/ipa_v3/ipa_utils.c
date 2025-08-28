@@ -10213,6 +10213,10 @@ int ipa3_cfg_ep_ulso(u32 clnt_hdl, const struct ipa_ep_cfg_ulso *ep_ulso)
 
 	IPA_ACTIVE_CLIENTS_DEC_EP(ipa3_get_client_mapping(clnt_hdl));
 
+	if (ipa3_ctx->ipa_hw_type >= IPA_HW_v7_0 && ep_ulso->is_ulso_pipe)
+		ipa_imm_cmd_modify_ip_packet_init_ex_ulso(clnt_hdl);
+	/* TODO: Set cmd->leading_header_size for the other ETH clients */
+
 	return 0;
 }
 
