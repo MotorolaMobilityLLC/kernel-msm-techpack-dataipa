@@ -448,7 +448,7 @@ static int ipa_pm_ut_two_clients_activate(void *priv)
 {
 	int rc = 0;
 	int hdl_USB, hdl_WLAN, vote;
-	u32 pipes[IPA_EP_ARR_SIZE] = {0, 0};
+	u32 pipes[IPA_EP_ARR_SIZE] = {0};
 	struct callback_param user_data_USB;
 	struct callback_param user_data_WLAN;
 	bool wait_for_completion;

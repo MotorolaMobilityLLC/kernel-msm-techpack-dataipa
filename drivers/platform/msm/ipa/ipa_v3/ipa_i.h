@@ -69,10 +69,12 @@
 #define IPA3_MAX_NUM_PIPES 31
 #define IPA5_PIPES_NUM 36
 #define IPA7_PIPES_NUM 75
+#define IPA7_1_PIPES_NUM 31
 #define IPA5_PIPE_REG_NUM 2
 #define IPA5_MAX_NUM_PIPES (IPA5_PIPES_NUM)
 #define IPA7_MAX_NUM_PIPES (IPA7_PIPES_NUM)
-#define IPA_MAX_NUM_PIPES IPA7_MAX_NUM_PIPES
+#define IPA7_1_MAX_NUM_PIPES (IPA7_1_PIPES_NUM)
+#define IPA_MAX_NUM_PIPES IPA7_1_MAX_NUM_PIPES
 #define IPA_SYS_DESC_FIFO_SZ 0x800
 #define IPA_SYS_TX_DATA_DESC_FIFO_SZ 0x1000
 #define IPA_SYS_TX_DATA_DESC_FIFO_SZ_8K 0x2000
@@ -3596,6 +3598,7 @@ int ipa3_set_flt_tuple_mask(int pipe_idx, struct ipahal_reg_hash_tuple *tuple);
 int ipa3_set_rt_tuple_mask(int tbl_idx, struct ipahal_reg_hash_tuple *tuple);
 void ipa3_set_resorce_groups_min_max_limits(void);
 void ipa3_set_resorce_groups_min_max_limits_v7_0(void);
+void ipa3_set_resorce_groups_min_max_limits_v7_1(void);
 void ipa3_set_resorce_groups_config(void);
 int ipa3_suspend_apps_pipes(bool suspend);
 void ipa3_force_close_coal(

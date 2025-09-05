@@ -1256,6 +1256,7 @@ int configure_ipa_endpoint(struct ipa_ep_cfg *ipa_ep_cfg,
 	memset(ipa_ep_cfg, 0, sizeof(*ipa_ep_cfg));
 	/* Configure mode */
 	ipa_ep_cfg->mode.mode = mode;
+	ipa_ep_cfg->mode.dst = IPA_CLIENT_TEST_CONS;
 	/* Add default routing rule */
 	rt_rule = kzalloc(sizeof(struct ipa_ioc_add_rt_rule) +
 			1 * sizeof(struct ipa_rt_rule_add), GFP_KERNEL);

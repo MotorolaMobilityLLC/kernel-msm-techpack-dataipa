@@ -19,6 +19,7 @@
 #define GSI_GSI_INST_RAM_n_WORD_SZ 0x4
 #define GSI_V7_0_IRAM_SIZE (8 * 1024)
 #define GSI_V7_0_NUM_PSIS 48
+#define GSI_V7_1_IRAM_SIZE (4 * 1024)
 
 /* GSI_GSI_SHRAM_n */
 #define GSI_GSI_SHRAM_n_WORD_SZ 0x4

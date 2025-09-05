@@ -438,7 +438,7 @@ int ipa_add_interrupt_handler(enum ipa_irq_type interrupt,
 		void *private_data)
 {
 	u32 val, i;
-	u32 pipe_bmsk[IPA_EP_ARR_SIZE] = {0, 0};
+	u32 pipe_bmsk[IPA_EP_ARR_SIZE] = {0};
 	u32 bmsk;
 	int irq_num;
 	int client_idx, ep_idx;

@@ -27,7 +27,7 @@
 
 #define WARNON_RATELIMIT_BURST 1
 #define IPA_RATELIMIT_BURST 1
-#define IPA_EP_ARR_SIZE 2
+#define IPA_EP_ARR_SIZE 1
 #define IPA_EP_PER_REG 32
 
 #define __FILENAME__ \

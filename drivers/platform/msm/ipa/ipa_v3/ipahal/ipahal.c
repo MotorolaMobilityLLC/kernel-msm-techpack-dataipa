@@ -1337,6 +1337,28 @@ static struct ipahal_imm_cmd_obj
 		ipa_imm_cmd_construct_shaping_control,
 		ipa_imm_cmd_modify_dummy,
 		15},
+
+	/* IPAv7_1 */
+	[IPA_HW_v7_1][IPA_IMM_CMD_IP_PACKET_INIT_EX] = {
+		ipa_imm_cmd_construct_ip_packet_init_ex_v7_0,
+		ipa_imm_cmd_modify_ip_packet_init_ex_v7_0,
+		18},
+	[IPA_HW_v7_1][IPA_IMM_CMD_IP_V4_NAT_INIT] = {
+		ipa_imm_cmd_construct_ip_v4_nat_init_v7_0,
+		ipa_imm_cmd_modify_dummy,
+		5},
+	[IPA_HW_v7_1][IPA_IMM_CMD_TABLE_DMA] = {
+		ipa_imm_cmd_construct_table_dma_v7_0,
+		ipa_imm_cmd_modify_dummy,
+		14},
+	[IPA_HW_v7_1][IPA_IMM_CMD_IP_V6_CT_INIT] = {
+		ipa_imm_cmd_construct_ip_v6_ct_init_v7_0,
+		ipa_imm_cmd_modify_dummy,
+		23},
+	[IPA_HW_v7_1][IPA_IMM_CMD_SHAPING_CONTROL] = {
+		ipa_imm_cmd_construct_shaping_control,
+		ipa_imm_cmd_modify_dummy,
+		15},
 };
 
 /*
@@ -1915,6 +1937,14 @@ static struct ipahal_pkt_status_obj ipahal_pkt_status_objs[IPA_HW_MAX] = {
 		},
 	/* IPAv7.0 */
 	[IPA_HW_v7_0] = {
+		IPA7_0_PKT_STATUS_SIZE,
+		ipa_pkt_status_parse_v7_0,
+		ipa_pkt_status_parse_thin_v7_0,
+		ipa_parse_gen_pkt_v7_0,
+		ipa_parse_frag_pkt_v7_0,
+		},
+	/* IPAv7.1 */
+	[IPA_HW_v7_1] = {
 		IPA7_0_PKT_STATUS_SIZE,
 		ipa_pkt_status_parse_v7_0,
 		ipa_pkt_status_parse_thin_v7_0,

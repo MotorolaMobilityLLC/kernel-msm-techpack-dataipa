@@ -5754,6 +5754,12 @@ int _ipa_init_sram_v3(void)
 			ipa_sram_mmio[IPA_MEM_PART(uc_descriptor_ram_ofst) / 4] = 0xABCDEF01;
 	}
 
+	if (ipa_get_hw_type() >= IPA_HW_v7_0) {
+		ipa3_sram_set_canary(ipa_sram_mmio,
+				IPA_MEM_PART(apps_v4_flt_nhash_ofst) - 4);
+		ipa3_sram_set_canary(ipa_sram_mmio,
+				IPA_MEM_PART(apps_v4_flt_nhash_ofst));
+	}
 	iounmap(ipa_sram_mmio);
 
 	return 0;
@@ -7736,6 +7742,9 @@ static enum gsi_ver ipa3_get_gsi_ver(enum ipa_hw_type ipa_hw_type)
 	case IPA_HW_v7_0:
 		gsi_ver = GSI_VER_7_0;
 		break;
+	case IPA_HW_v7_1:
+		gsi_ver = GSI_VER_7_1;
+		break;
 	default:
 		IPAERR("No GSI version for ipa type %d\n", ipa_hw_type);
 		WARN_ON(1);
@@ -8050,7 +8059,9 @@ static int ipa3_post_init(const struct ipa3_plat_drv_res *resource_p,
 		ipa3_ctx->ep_flt_bitmap, ipa3_ctx->ep_flt_num);
 
 	/* Assign resource limitation to each group */
-	if (ipa3_ctx->ipa_hw_type >= IPA_HW_v7_0)
+	if (ipa3_ctx->ipa_hw_type == IPA_HW_v7_1)
+		ipa3_set_resorce_groups_min_max_limits_v7_1();
+	else if (ipa3_ctx->ipa_hw_type == IPA_HW_v7_0)
 		ipa3_set_resorce_groups_min_max_limits_v7_0();
 	else
 		ipa3_set_resorce_groups_min_max_limits();
