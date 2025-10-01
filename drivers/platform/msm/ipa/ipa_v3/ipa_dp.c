@@ -32,7 +32,7 @@
 
 #define IPA_GSI_EVENT_RP_SIZE 8
 #define IPA_WAN_NAPI_MAX_FRAMES (NAPI_WEIGHT / IPA_WAN_AGGR_PKT_CNT)
-#define IPA_WAN_PAGE_ORDER 3
+#define IPA_WAN_PAGE_ORDER get_order(32768)
 #define IPA_LAN_AGGR_PKT_CNT 1
 #define IPA_LAN_NAPI_MAX_FRAMES (NAPI_WEIGHT / IPA_LAN_AGGR_PKT_CNT)
 #define IPA_LAST_DESC_CNT 0xFFFF
@@ -2811,7 +2811,8 @@ static struct ipa3_rx_pkt_wrapper *ipa3_alloc_rx_pkt_page(
 		/* Try a lower order page for order 3 pages in case allocation fails. */
 		rx_pkt->page_data.page = ipa3_alloc_page(flag,
 					&rx_pkt->page_data.page_order,
-					(is_tmp_alloc && rx_pkt->page_data.page_order == 3));
+					(is_tmp_alloc &&
+					rx_pkt->page_data.page_order == IPA_WAN_PAGE_ORDER));
 	}
 
 	if (unlikely(!rx_pkt->page_data.page))
