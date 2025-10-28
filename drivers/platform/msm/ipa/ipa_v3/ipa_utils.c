@@ -6375,6 +6375,14 @@ static const struct ipa_ep_configuration ipa3_ep_mapping
 			{ 30, 12, 20, 28, IPA_EE_AP, GSI_SMART_PRE_FETCH, 7},
 			IPA_TX_INSTANCE_NA },
 
+	[IPA_7_0][IPA_CLIENT_TPUT_CONS] = {
+			true,
+			IPA_v7_0_GROUP_DL,
+            false,
+			IPA_DPS_HPS_SEQ_TYPE_INVALID,QMB_MASTER_SELECT_DDR,
+            { 66, 47, 0, 0, IPA_EE_AP, GSI_ESCAPE_BUF_ONLY, 0},
+            IPA_TX_INSTANCE_DL },
+
 	/*For test purposes only*/
 	[IPA_7_0][IPA_CLIENT_TEST_PROD] = {
 			true,   IPA_v7_0_GROUP_UL,
@@ -9668,7 +9676,8 @@ int ipa3_cfg_ep(u32 clnt_hdl, const struct ipa_ep_cfg *ipa_ep_cfg)
 	if (result)
 		return result;
 
-	if (ipa3_is_ulso_supported()) {
+	if (ipa3_is_ulso_supported() &&
+		IPA_CLIENT_IS_PROD(ipa3_ctx->ep[clnt_hdl].client)) {
 		result = ipa3_cfg_ep_ulso(clnt_hdl,
 			&ipa_ep_cfg->ulso);
 		if (result)
@@ -13988,7 +13997,8 @@ int ipa3_suspend_apps_pipes(bool suspend)
 		usleep_range(IPA_TAG_SLEEP_MIN_USEC, IPA_TAG_SLEEP_MAX_USEC);
 
 		if (ipa3_ctx->ipa_hw_type >= IPA_HW_v5_0) {
-			for (i = 0; i < IPA_EP_ARR_SIZE; i++) {
+			for (i = 0; i < IPA_EP_ARR_SIZE &&
+				i < ipa3_ctx->ipa_reg_arr_size; i++) {
 				res = ipahal_read_reg_nk(
 					IPA_SUSPEND_IRQ_INFO_EE_n_REG_k,
 					ipa3_ctx->ee, i);

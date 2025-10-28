@@ -7433,13 +7433,9 @@ void ipa3_suspend_handler(enum ipa_irq_type interrupt,
 
 	IPADBG("interrupt=%d\n", interrupt);
 
-	if (ipa3_ctx->ipa_hw_type >= IPA_HW_v5_0) {
-		ep_arr_size = IPA_EP_ARR_SIZE;
-		ep_per_reg = IPA_EP_PER_REG;
-	} else {
-		ep_arr_size = 1;
-		ep_per_reg = ipa3_ctx->ipa_num_pipes;
-	}
+	ep_arr_size = ipa3_ctx->ipa_reg_arr_size;
+	ep_per_reg = (ipa3_ctx->ipa_num_pipes >= IPA_EP_PER_REG) ?
+		IPA_EP_PER_REG : ipa3_ctx->ipa_num_pipes;
 
 	j = 0;
 	for (i = 0; i < ipa3_ctx->ipa_num_pipes && j < ep_arr_size; i++) {
@@ -7985,6 +7981,10 @@ static int ipa3_post_init(const struct ipa3_plat_drv_res *resource_p,
 		result = -ENODEV;
 		goto fail_init_hw;
 	}
+	ipa3_ctx->ipa_reg_arr_size = ipa3_ctx->ipa_num_pipes;
+	do_div(ipa3_ctx->ipa_reg_arr_size, IPA_EP_PER_REG);
+	ipa3_ctx->ipa_reg_arr_size +=1;
+	IPADBG("IPA Reg Array Size %u\n", ipa3_ctx->ipa_reg_arr_size);
 
 	ipa3_ctx->ctrl->ipa_sram_read_settings();
 	IPADBG("SRAM, size: 0x%x, restricted bytes: 0x%x\n",

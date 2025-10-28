@@ -2391,7 +2391,7 @@ void suspend_handler(enum ipa_irq_type interrupt,
 
 	IPATEST_DBG("in suspend handler: interrupt=%d, clnt_hdl=%d, private_data=%d, interrupt_data=%d",
 			 interrupt, clnt_hdl, suspend_data[0], suspend_data[1]);
-	for (i = 0; i < IPA_EP_ARR_SIZE; i++)
+	for (i = 0; i < IPA_EP_ARR_SIZE && i < ipa3_ctx->ipa_reg_arr_size; i++)
 		IPATEST_DBG("%d", suspend_data[i]);
 
 	IPATEST_DBG("\nEnabling back data path for IPA_CLIENT_USB_CONS\n");

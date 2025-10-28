@@ -20,8 +20,6 @@
 #define IPA_BW_THRESHOLD_MAX 3
 
 #define IPA_MAX_CH_STATS_SUPPORTED 5
-#define IPA_EP_ARR_SIZE 1
-#define IPA_EP_PER_REG 32
 
 /* Notifiers for rmnet driver */
 #define BUFF_ABOVE_HIGH_THRESHOLD_FOR_DEFAULT_PIPE        1
