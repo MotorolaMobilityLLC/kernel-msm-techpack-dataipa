@@ -124,7 +124,8 @@ static int ipa3_handle_interrupt(int irq_num, bool isr_context)
 		ipa3_tx_suspend_interrupt_wa();
 		valid = 0;
 		if (ipa3_ctx->ipa_hw_type >= IPA_HW_v5_0) {
-			for (i = 0; i < IPA_EP_ARR_SIZE; i++) {
+			for (i = 0; i < IPA_EP_ARR_SIZE &&
+				i < ipa3_ctx->ipa_reg_arr_size; i++) {
 				suspend_data[i] = ipahal_read_reg_nk(
 					IPA_SUSPEND_IRQ_INFO_EE_n_REG_k,
 					ipa_ee, i);
@@ -162,7 +163,7 @@ static int ipa3_handle_interrupt(int irq_num, bool isr_context)
 			return -ENOMEM;
 		}
 
-		for (i = 0; i < IPA_EP_ARR_SIZE; i++)
+		for (i = 0; i < IPA_EP_ARR_SIZE && i < ipa3_ctx->ipa_reg_arr_size; i++)
 			suspend_interrupt_data->endpoints[i] = suspend_data[i];
 		interrupt_data = suspend_interrupt_data;
 		break;
@@ -438,7 +439,7 @@ int ipa_add_interrupt_handler(enum ipa_irq_type interrupt,
 		void *private_data)
 {
 	u32 val, i;
-	u32 pipe_bmsk[IPA_EP_ARR_SIZE] = {0, 0};
+	u32 pipe_bmsk[IPA_EP_ARR_SIZE] = {0};
 	u32 bmsk;
 	int irq_num;
 	int client_idx, ep_idx;
@@ -488,7 +489,8 @@ int ipa_add_interrupt_handler(enum ipa_irq_type interrupt,
 					ipahal_get_ep_bit(ep_idx);
 				}
 			}
-			for (i = 0; i < IPA_EP_ARR_SIZE; i++) {
+			for (i = 0; i < IPA_EP_ARR_SIZE &&
+				i < ipa3_ctx->ipa_reg_arr_size; i++) {
 				ipahal_write_reg_nk(
 					IPA_SUSPEND_IRQ_EN_EE_n_REG_k,
 					ipa_ee, i, pipe_bmsk[i]);
@@ -559,7 +561,8 @@ int ipa3_remove_interrupt_handler(enum ipa_irq_type interrupt)
 	if ((interrupt == IPA_TX_SUSPEND_IRQ) &&
 		(ipa3_ctx->ipa_hw_type >= IPA_HW_v3_1)) {
 		if (ipa3_ctx->ipa_hw_type >= IPA_HW_v5_0) {
-			for (i = 0; i < IPA_EP_ARR_SIZE; i++) {
+			for (i = 0; i < IPA_EP_ARR_SIZE &&
+				i < ipa3_ctx->ipa_reg_arr_size; i++) {
 				ipahal_write_reg_nk(
 					IPA_SUSPEND_IRQ_EN_EE_n_REG_k,
 					ipa_ee, i, 0);

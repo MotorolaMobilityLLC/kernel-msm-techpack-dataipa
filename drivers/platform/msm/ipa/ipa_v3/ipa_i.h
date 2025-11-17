@@ -68,8 +68,14 @@
 #define IPA_EP_NOT_ALLOCATED (-1)
 #define IPA3_MAX_NUM_PIPES 31
 #define IPA5_PIPES_NUM 36
-#define IPA5_PIPE_REG_NUM 2
+#define IPA7_PIPES_NUM 75
+#define IPA7_1_PIPES_NUM 31
+#define IPA7_PROD_PIPES_NUM 32
 #define IPA5_MAX_NUM_PIPES (IPA5_PIPES_NUM)
+#define IPA7_MAX_NUM_PIPES (IPA7_PIPES_NUM)
+#define IPA7_1_MAX_NUM_PIPES (IPA7_1_PIPES_NUM)
+#define IPA_MAX_NUM_PIPES IPA7_1_MAX_NUM_PIPES
+#define IPA_PROD_PIPES_NUM IPA7_PROD_PIPES_NUM
 #define IPA_SYS_DESC_FIFO_SZ 0x800
 #define IPA_SYS_TX_DATA_DESC_FIFO_SZ 0x1000
 #define IPA_SYS_TX_DATA_DESC_FIFO_SZ_8K 0x2000
@@ -99,6 +105,13 @@
 #define IPA_MPM_MAX_RING_LEN 64
 #define IPA_MAX_TETH_AGGR_BYTE_LIMIT 24
 #define IPA_MPM_MAX_UC_THRESH 4
+
+#define NUM_VARS_FOR_BITS(type, bits) \
+	(((bits) + (sizeof(type) * BITS_PER_BYTE - 1)) / (sizeof(type) * BITS_PER_BYTE))
+
+#define IPA_EP_ARR_SIZE NUM_VARS_FOR_BITS(u32, IPA7_PIPES_NUM)
+#define IPA_EP_PER_REG 32
+
 
 /* ULSO Constants */
 enum {
@@ -2471,6 +2484,7 @@ struct ipa3_context {
 	struct mutex q6_proxy_clk_vote_mutex;
 	u32 q6_proxy_clk_vote_cnt;
 	u32 ipa_num_pipes;
+	u32 ipa_reg_arr_size;
 	dma_addr_t pkt_init_imm[IPA5_MAX_NUM_PIPES];
 	u32 pkt_init_imm_opcode;
 
@@ -3009,6 +3023,15 @@ struct coal_packet_status_info {
  */
 #define MAX_COAL_PACKETS            (48)
 
+/*
+ * struct ipa_tx_suspend_irq_data - interrupt data for IPA_TX_SUSPEND_IRQ
+ * @endpoints: bitmask of endpoints which case IPA_TX_SUSPEND_IRQ interrupt
+ * @dma_addr: DMA address of this Rx packet
+ */
+struct ipa_tx_suspend_irq_data {
+	u32 endpoints[IPA_EP_ARR_SIZE];
+};
+
 extern struct ipa3_context *ipa3_ctx;
 extern bool ipa_net_initialized;
 
@@ -3522,8 +3545,8 @@ int ipa3_wigig_deinit_i(void);
 #define IPA_STATS_MAX_PIPE_BIT 32
 
 struct ipa_teth_stats_endpoints {
-	u32 prod_mask[IPA5_PIPE_REG_NUM];
-	u32 dst_ep_mask[IPA5_PIPES_NUM][IPA5_PIPE_REG_NUM];
+	u32 prod_mask[IPA_EP_ARR_SIZE];
+	u32 dst_ep_mask[IPA7_PIPES_NUM][IPA_EP_ARR_SIZE];
 };
 
 int ipa_hw_stats_init(void);
@@ -3592,6 +3615,8 @@ int ipa3_create_wdi_mapping(u32 num_buffers, struct ipa_wdi_buffer_info *info);
 int ipa3_set_flt_tuple_mask(int pipe_idx, struct ipahal_reg_hash_tuple *tuple);
 int ipa3_set_rt_tuple_mask(int tbl_idx, struct ipahal_reg_hash_tuple *tuple);
 void ipa3_set_resorce_groups_min_max_limits(void);
+void ipa3_set_resorce_groups_min_max_limits_v7_0(void);
+void ipa3_set_resorce_groups_min_max_limits_v7_1(void);
 void ipa3_set_resorce_groups_config(void);
 int ipa3_suspend_apps_pipes(bool suspend);
 void ipa3_force_close_coal(

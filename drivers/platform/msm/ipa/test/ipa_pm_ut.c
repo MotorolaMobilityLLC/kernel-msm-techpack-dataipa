@@ -448,7 +448,7 @@ static int ipa_pm_ut_two_clients_activate(void *priv)
 {
 	int rc = 0;
 	int hdl_USB, hdl_WLAN, vote;
-	u32 pipes[IPA_EP_ARR_SIZE] = {0, 0};
+	u32 pipes[IPA_EP_ARR_SIZE] = {0};
 	struct callback_param user_data_USB;
 	struct callback_param user_data_WLAN;
 	bool wait_for_completion;
@@ -611,7 +611,7 @@ static int ipa_pm_ut_two_clients_activate(void *priv)
 	if (ep != IPA_EP_NOT_ALLOCATED)
 		pipes[ipahal_get_ep_reg_idx(ep)] |= ipahal_get_ep_bit(ep);
 
-	for (i = 0; i < IPA_EP_ARR_SIZE; i++) {
+	for (i = 0; i < IPA_EP_ARR_SIZE && i < ipa3_ctx->ipa_reg_arr_size; i++) {
 		IPA_UT_DBG("pipes[%d] = %d\n", i, pipes[i]);
 		if (pipes[i])
 			ipa_pm_handle_suspend(pipes[i], i);
@@ -659,14 +659,14 @@ static int ipa_pm_ut_two_clients_activate(void *priv)
 		return -EFAULT;
 	}
 
-	for (i = 0; i < IPA_EP_ARR_SIZE; i++)
+	for (i = 0; i < IPA_EP_ARR_SIZE && i < ipa3_ctx->ipa_reg_arr_size; i++)
 		pipes[i] = 0;
 
 	ep = ipa_get_ep_mapping(IPA_CLIENT_USB_CONS);
 	if (ep != IPA_EP_NOT_ALLOCATED)
 		pipes[ipahal_get_ep_reg_idx(ep)] |= ipahal_get_ep_bit(ep);
 
-	for (i = 0; i < IPA_EP_ARR_SIZE; i++) {
+	for (i = 0; i < IPA_EP_ARR_SIZE && i < ipa3_ctx->ipa_reg_arr_size; i++) {
 		IPA_UT_DBG("pipes[%d] = %d\n", i, pipes[i]);
 		if (pipes[i])
 			ipa_pm_handle_suspend(pipes[i], i);

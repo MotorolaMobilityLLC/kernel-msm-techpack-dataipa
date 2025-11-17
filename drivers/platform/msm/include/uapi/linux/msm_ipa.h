@@ -346,6 +346,7 @@ enum ipa_client_type {
 	IPA_CLIENT_WLAN3_CONS			= 15,
 
 	/* RESERVED PROD			= 16, */
+	IPA_CLIENT_WLAN2_PROD1          = 16,
 	IPA_CLIENT_WLAN4_CONS			= 17,
 
 	IPA_CLIENT_USB_PROD			= 18,
@@ -522,9 +523,64 @@ enum ipa_client_type {
 
 	IPA_CLIENT_Q6_DL_NLO_DATA_XLAT_PROD     = 132,
 	IPA_CLIENT_IPSEC_ENCAP_ERR_CONS		= 133,
+
+	IPA_CLIENT_Q6_DL_NLO_ETH_DATA_PROD      = 134,
+	IPA_CLIENT_IPSEC_APPS_WAN_CONS		= 135,
+
+	IPA_CLIENT_APPS_WAN_ETH_PROD            = 136,
+	/* RESERVED CONS			= 137, */
+
+	IPA_CLIENT_APPS_WAN_V2X_PROD		= 138,
+	IPA_CLIENT_APPS_WAN_V2X_CONS		= 139,
+
+	IPA_CLIENT_Q6_V2X_BROADCAST_PROD        = 140,
+	/* RESERVED CONS			= 141, */
+
+	IPA_CLIENT_Q6_V2X_UNICAST_PROD          = 142,
+	/* RESERVED CONS			= 143, */
+
+	/* RESERVED PROD			= 144, */
+	IPA_CLIENT_Q6_CV2X_DECIPHER_CONS	= 145,
+
+	IPA_CLIENT_ETHERNET_PROD1		= 146,
+	IPA_CLIENT_ETHERNET_CONS1		= 147,
+
+	/* RESERVED PROD			= 148, */
+	IPA_CLIENT_ETHERNET_LOW_LAT_CONS	= 149,
+
+	IPA_CLIENT_ETHERNET_PROD2		= 150,
+	IPA_CLIENT_ETHERNET_CONS2		= 151,
+
+	IPA_CLIENT_ETHERNET_PROD3		= 152,
+	IPA_CLIENT_ETHERNET_CONS3		= 153,
+
+	IPA_CLIENT_ETHERNET_PROD4		= 154,
+	IPA_CLIENT_ETHERNET_CONS4		= 155,
+
+	IPA_CLIENT_WLAN1_QOS_PROD		= 156,
+
+	IPA_CLIENT_WLAN2_QOS_PROD		= 158,
+	IPA_CLIENT_WLAN2_QOS_CONS		= 159,
+
+	IPA_CLIENT_WLAN3_QOS_PROD		= 160,
+	IPA_CLIENT_WLAN2_QOS_CONS1		= 160,
+
+	IPA_CLIENT_WLAN4_QOS_PROD		= 162,
+
+	IPA_CLIENT_WLAN4_PROD			= 164,
+
+	IPA_CLIENT_ETHERNET_QOS_PROD		= 166,
+
+	IPA_CLIENT_ETHERNET2_QOS_PROD		= 168,
+
+	IPA_CLIENT_ETHERNET3_QOS_PROD		= 170,
+
+	IPA_CLIENT_CRYPTO_OFFLOAD_PROD		= 172,
+
+	IPA_CLIENT_PLACEHOLDER
 };
 
-#define IPA_CLIENT_MAX (IPA_CLIENT_IPSEC_ENCAP_ERR_CONS + 1)
+#define IPA_CLIENT_MAX (IPA_CLIENT_PLACEHOLDER + 1)
 
 #define IPA_CLIENT_WLAN2_PROD IPA_CLIENT_A5_WLAN_AMPDU_PROD
 #define IPA_CLIENT_Q6_DL_NLO_DATA_PROD IPA_CLIENT_Q6_DL_NLO_DATA_PROD
@@ -756,7 +812,19 @@ enum ipa_flt_action {
 	IPA_PASS_TO_ROUTING,
 	IPA_PASS_TO_SRC_NAT,
 	IPA_PASS_TO_DST_NAT,
-	IPA_PASS_TO_EXCEPTION
+	IPA_PASS_TO_EXCEPTION,
+	IPA_PASS_TO_OUT_IPV4_CT_NAT,
+	IPA_PASS_TO_IN_IPV4_CT_NAT,
+	IPA_FLT_ACTION_MAX
+};
+
+enum ipa_fltrt_rule_type {
+	IPA_FLT_RULE_TYPE_IP,
+	IPA_FLT_RULE_TYPE_ETH,
+	IPA_FLT_RULE_TYPE_ETH_IP,
+	IPA_FLT_RULE_TYPE_ETH_NON_IP,
+	IPA_FLT_RULE_TYPE_NON_IP,
+	IPA_FLT_RULE_TYPE_MAX
 };
 
 /**
@@ -1032,6 +1100,8 @@ enum ipa_rm_resource_name {
  * @IPA_HW_v5_2: IPA hardware version 5.2
  * @IPA_HW_v5_5: IPA hardware version 5.5
  * @IPA_HW_v6_0: IPA hardware version 6.0
+ * @IPA_HW_v7_0: IPA hardware version 7.0
+ * @IPA_HW_v7_1: IPA hardware version 7.1
  */
 enum ipa_hw_type {
 	IPA_HW_None = 0,
@@ -1058,9 +1128,11 @@ enum ipa_hw_type {
 	IPA_HW_v5_2 = 23,
 	IPA_HW_v5_5 = 24,
 	IPA_HW_v6_0 = 25,
+	IPA_HW_v7_0 = 26,
+	IPA_HW_v7_1 = 27,
 };
 
-#define IPA_HW_MAX (IPA_HW_v6_0 + 1)
+#define IPA_HW_MAX (IPA_HW_v7_1 + 1)
 
 #define IPA_HW_v4_0 IPA_HW_v4_0
 #define IPA_HW_v4_1 IPA_HW_v4_1
@@ -1074,6 +1146,8 @@ enum ipa_hw_type {
 #define IPA_HW_v5_2 IPA_HW_v5_2
 #define IPA_HW_v5_5 IPA_HW_v5_5
 #define IPA_HW_v6_0 IPA_HW_v6_0
+#define IPA_HW_v7_0 IPA_HW_v7_0
+#define IPA_HW_v7_1 IPA_HW_v7_1
 
 /**
  * struct ipa_rule_attrib - attributes of a routing/filtering
@@ -1190,7 +1264,7 @@ struct ipa_ipfltr_mask_eq_128 {
 
 /*! @brief Offset and 32 bit masked comparison equation */
 struct ipa_ipfltr_mask_eq_32 {
-	int8_t offset;
+	int16_t offset;
 	uint32_t mask;
 	uint32_t value;
 };
@@ -1281,6 +1355,8 @@ struct ipa_ipfltri_rule_eq {
 	 * values: IS-FRAG-0, Is-Primary-1, Is-Secondary-2, Not-Frag-3
 	 */
 	uint8_t is_frag_encoding;
+	uint8_t version;
+	uint32_t rule_eq_bitmap_v3;
 };
 
 /**
@@ -1382,6 +1458,9 @@ struct ipa_flt_rule_v2 {
 	uint8_t close_aggr_irq_mod;
 	uint8_t ttl_update;
 	uint8_t qos_class;
+	uint8_t esp_after_udp;
+	uint16_t cnt_idx_v2;
+	enum ipa_fltrt_rule_type rule_type;
 };
 
 /**

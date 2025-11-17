@@ -27,8 +27,6 @@
 
 #define WARNON_RATELIMIT_BURST 1
 #define IPA_RATELIMIT_BURST 1
-#define IPA_EP_ARR_SIZE 2
-#define IPA_EP_PER_REG 32
 
 #define __FILENAME__ \
 	(strrchr(__FILE__, '/') ? strrchr(__FILE__, '/') + 1 : __FILE__)
@@ -531,15 +529,6 @@ struct ipa_uc_dbg_ring_stats {
 struct ipa_tz_unlock_reg_info {
 	u64 reg_addr;
 	u64 size;
-};
-
-/**
- * struct ipa_tx_suspend_irq_data - interrupt data for IPA_TX_SUSPEND_IRQ
- * @endpoints: bitmask of endpoints which case IPA_TX_SUSPEND_IRQ interrupt
- * @dma_addr: DMA address of this Rx packet
- */
-struct ipa_tx_suspend_irq_data {
-	u32 endpoints[IPA_EP_ARR_SIZE];
 };
 
 extern const char *ipa_clients_strings[];

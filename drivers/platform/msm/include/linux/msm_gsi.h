@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-2.0-only */
 /*
- * Copyright (c) 2015-2020, The Linux Foundation. All rights reserved.
+ * Copyright (c) 2015-2025, The Linux Foundation. All rights reserved.
  */
 
 #ifndef MSM_GSI_H
@@ -10,7 +10,8 @@
 
 enum gsi_chan_dir {
 	GSI_CHAN_DIR_FROM_GSI = 0x0,
-	GSI_CHAN_DIR_TO_GSI = 0x1
+	GSI_CHAN_DIR_TO_GSI = 0x1,
+	GSI_CHAN_DIR_MAX
 };
 
 /**

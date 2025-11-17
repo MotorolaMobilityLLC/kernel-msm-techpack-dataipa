@@ -1256,6 +1256,7 @@ int configure_ipa_endpoint(struct ipa_ep_cfg *ipa_ep_cfg,
 	memset(ipa_ep_cfg, 0, sizeof(*ipa_ep_cfg));
 	/* Configure mode */
 	ipa_ep_cfg->mode.mode = mode;
+	ipa_ep_cfg->mode.dst = IPA_CLIENT_TEST_CONS;
 	/* Add default routing rule */
 	rt_rule = kzalloc(sizeof(struct ipa_ioc_add_rt_rule) +
 			1 * sizeof(struct ipa_rt_rule_add), GFP_KERNEL);
@@ -2390,7 +2391,7 @@ void suspend_handler(enum ipa_irq_type interrupt,
 
 	IPATEST_DBG("in suspend handler: interrupt=%d, clnt_hdl=%d, private_data=%d, interrupt_data=%d",
 			 interrupt, clnt_hdl, suspend_data[0], suspend_data[1]);
-	for (i = 0; i < IPA_EP_ARR_SIZE; i++)
+	for (i = 0; i < IPA_EP_ARR_SIZE && i < ipa3_ctx->ipa_reg_arr_size; i++)
 		IPATEST_DBG("%d", suspend_data[i]);
 
 	IPATEST_DBG("\nEnabling back data path for IPA_CLIENT_USB_CONS\n");
@@ -2557,14 +2558,13 @@ ssize_t exception_kfifo_read(struct file *filp, char __user *buf,
 			(p_exception_hdl_data->
 					notify_cb_data.exception_kfifo)
 			, buf, data_len, &copied);
-#if (EXCEPTION_KFIFO_DEBUG_VERBOSE)
+#if (EXCEPTION_KFIFO_DEBUG_VERBOSE) && !(defined CONFIG_IPA_EMULATION)
 	{
 		int i = 0;
 
-		IPATEST_DBG("Exception packet's length=%zu, Packet's content:\n"
-					, data_len);
-		if (data_len - 3 > 0) {
-			for (i = 0; i < data_len-4; i += 4) {
+		IPATEST_DBG("Exception packet's copied=%u, Packet's content:\n", copied);
+		if (!ret && copied > 3) {
+			for (i = 0; i < copied-4; i += 4) {
 				IPATEST_DUMP("%02x %02x %02x %02x\n",
 						(buf)[i], (buf)[i+1],
 						(buf)[i+2], (buf)[i+3]);

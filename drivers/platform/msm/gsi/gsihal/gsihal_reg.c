@@ -16,6 +16,8 @@
 */
 #define GSI_CH_BIT_MAP_ARR_SIZE			(1)
 
+#define GSI_CH_BIT_MAP_ARR_SIZE_V7_1	(1)
+
 /* Utility macros to use with bit map arrays*/
 #define GSI_CH_BIT_MAP_CELL_NUM(num)	((num) >> 5)
 #define GSI_BIT_MAP_CELL_MSK(num)		(1 << (num - (GSI_CH_BIT_MAP_CELL_NUM(num) << 5)))
@@ -54,6 +56,7 @@ static const char *gsireg_name_to_str[GSI_REG_MAX] = {
 	__stringify(GSI_EE_n_GSI_HW_PARAM),
 	__stringify(GSI_EE_n_GSI_HW_PARAM_0),
 	__stringify(GSI_EE_n_GSI_HW_PARAM_2),
+	__stringify(GSI_EE_n_GSI_MCS_CODE_VER),
 	__stringify(GSI_EE_n_GSI_HW_PARAM_4),
 	__stringify(GSI_EE_n_GSI_SW_VERSION),
 	__stringify(GSI_EE_n_CNTXT_INTSET),
@@ -147,6 +150,7 @@ static const char *gsireg_name_to_str[GSI_REG_MAX] = {
 	__stringify(GSI_EE_n_GSI_CH_k_RE_FETCH_READ_PTR),
 	__stringify(GSI_EE_n_GSI_CH_k_RE_FETCH_WRITE_PTR),
 	__stringify(GSI_GSI_INST_RAM_n),
+	__stringify(GSI_GSI_INST_RAM_0),
 	__stringify(GSI_GSI_IRAM_PTR_MSI_DB),
 	__stringify(GSI_GSI_IRAM_PTR_INT_NOTIFY_MCS),
 	__stringify(GSI_EE_n_CNTXT_SRC_GSI_CH_IRQ_k),
@@ -163,6 +167,7 @@ static const char *gsireg_name_to_str[GSI_REG_MAX] = {
 	__stringify(GSI_INTER_EE_n_SRC_EV_CH_IRQ_k),
 	__stringify(GSI_INTER_EE_n_SRC_EV_CH_IRQ_CLR_k),
 	__stringify(GSI_GSI_SHRAM_n),
+	__stringify(GSI_GSI_SHRAM_0),
 	__stringify(GSI_GSI_MCS_PROFILING_BP_CNT_LSB),
 	__stringify(GSI_GSI_MCS_PROFILING_BP_CNT_MSB),
 	__stringify(GSI_GSI_MCS_PROFILING_BP_AND_PENDING_CNT_LSB),
@@ -174,6 +179,9 @@ static const char *gsireg_name_to_str[GSI_REG_MAX] = {
 	__stringify(GSI_EE_n_CH_k_CH_ALMST_EMPTY_THRSHOLD),
 	__stringify(GSI_EE_n_GSI_DEBUG_PC_FOR_DEBUG),
 	__stringify(GSI_EE_n_GSI_DEBUG_BUSY_REG),
+	__stringify(GSI_IRQ_2_MCS_MAPPING_ACCn_TABLE0),
+	__stringify(GSI_IRQ_2_MCS_MAPPING_ACCn_TABLE1),
+	__stringify(GSI_MAX_TRE_TLV_n),
 };
 
 /*
@@ -484,6 +492,26 @@ static void gsireg_parse_cntxt_gsi_irq_stts(enum gsihal_reg_name reg,
 		GSI_EE_n_CNTXT_GSI_IRQ_STTS_GSI_BREAK_POINT_BMSK);
 }
 
+static void gsireg_parse_cntxt_gsi_irq_stts_v7_0(enum gsihal_reg_name reg,
+	void *fields, u32 val)
+{
+	struct gsihal_reg_cntxt_gsi_irq_stts *gsi_irq_stts =
+		(struct gsihal_reg_cntxt_gsi_irq_stts *) fields;
+
+	gsi_irq_stts->gsi_mcs_stack_ovrflow = GSI_GETFIELD_FROM_REG(val,
+		GSI_V7_0_EE_n_CNTXT_GSI_IRQ_STTS_GSI_MCS_STACK_OVRFLOW_SHFT,
+		GSI_V7_0_EE_n_CNTXT_GSI_IRQ_STTS_GSI_MCS_STACK_OVRFLOW_BMSK);
+	gsi_irq_stts->gsi_cmd_fifo_ovrflow = GSI_GETFIELD_FROM_REG(val,
+		GSI_V7_0_EE_n_CNTXT_GSI_IRQ_STTS_GSI_CMD_FIFO_OVRFLOW_SHFT,
+		GSI_V7_0_EE_n_CNTXT_GSI_IRQ_STTS_GSI_CMD_FIFO_OVRFLOW_BMSK);
+	gsi_irq_stts->gsi_bus_error = GSI_GETFIELD_FROM_REG(val,
+		GSI_V7_0_EE_n_CNTXT_GSI_IRQ_STTS_GSI_BUS_ERROR_SHFT,
+		GSI_V7_0_EE_n_CNTXT_GSI_IRQ_STTS_GSI_BUS_ERROR_BMSK);
+	gsi_irq_stts->gsi_break_point = GSI_GETFIELD_FROM_REG(val,
+		GSI_V7_0_EE_n_CNTXT_GSI_IRQ_STTS_GSI_BREAK_POINT_SHFT,
+		GSI_V7_0_EE_n_CNTXT_GSI_IRQ_STTS_GSI_BREAK_POINT_BMSK);
+}
+
 static void gsireg_parse_hw_param(enum gsihal_reg_name reg,
 	void *fields, u32 val)
 {
@@ -643,8 +671,8 @@ static void gsireg_parse_hw_param4_v3_0(enum gsihal_reg_name reg,
 		(struct gsihal_reg_hw_param4 *) fields;
 
 	hw_param->gsi_iram_protcol_cnt = GSI_GETFIELD_FROM_REG(val,
-		GSI_V3_0_EE_n_GSI_HW_PARAM_4_GSI_IRAM_PROTCOL_CNT_SHFT,
-		GSI_V3_0_EE_n_GSI_HW_PARAM_4_GSI_IRAM_PROTCOL_CNT_BMSK);
+		GSI_V3_0_EE_n_GSI_HW_PARAM_4_GSI_IRAM_PROTOCOL_CNT_SHFT,
+		GSI_V3_0_EE_n_GSI_HW_PARAM_4_GSI_IRAM_PROTOCOL_CNT_BMSK);
 	hw_param->gsi_num_ev_per_ee = GSI_GETFIELD_FROM_REG(val,
 		GSI_V3_0_EE_n_GSI_HW_PARAM_4_GSI_NUM_EV_PER_EE_SHFT,
 		GSI_V3_0_EE_n_GSI_HW_PARAM_4_GSI_NUM_EV_PER_EE_BMSK);
@@ -1105,6 +1133,72 @@ static void gsireg_construct_cntxt_gsi_irq_en(enum gsihal_reg_name reg,
 		GSI_EE_n_CNTXT_GSI_IRQ_EN_GSI_BREAK_POINT_BMSK);
 }
 
+static void gsireg_construct_cntxt_gsi_irq_en_v7_0(enum gsihal_reg_name reg,
+	const void *fields, u32 *val)
+{
+	struct gsihal_reg_gsi_ee_n_cntxt_gsi_irq *irq =
+		(struct gsihal_reg_gsi_ee_n_cntxt_gsi_irq *)fields;
+
+	GSI_SETFIELD_IN_REG(*val, !!irq->gsi_mcs_stack_ovrflow,
+		GSI_V7_0_EE_n_CNTXT_GSI_IRQ_EN_GSI_MCS_STACK_OVRFLOW_SHFT,
+		GSI_V7_0_EE_n_CNTXT_GSI_IRQ_EN_GSI_MCS_STACK_OVRFLOW_BMSK);
+	GSI_SETFIELD_IN_REG(*val, !!irq->gsi_cmd_fifo_ovrflow,
+		GSI_V7_0_EE_n_CNTXT_GSI_IRQ_EN_GSI_CMD_FIFO_OVRFLOW_SHFT,
+		GSI_V7_0_EE_n_CNTXT_GSI_IRQ_EN_GSI_CMD_FIFO_OVRFLOW_BMSK);
+	GSI_SETFIELD_IN_REG(*val, !!irq->gsi_bus_error,
+		GSI_V7_0_EE_n_CNTXT_GSI_IRQ_EN_GSI_BUS_ERROR_SHFT,
+		GSI_V7_0_EE_n_CNTXT_GSI_IRQ_EN_GSI_BUS_ERROR_BMSK);
+	GSI_SETFIELD_IN_REG(*val, !!irq->gsi_break_point,
+		GSI_V7_0_EE_n_CNTXT_GSI_IRQ_EN_GSI_BREAK_POINT_SHFT,
+		GSI_V7_0_EE_n_CNTXT_GSI_IRQ_EN_GSI_BREAK_POINT_BMSK);
+}
+
+static void gsireg_construct_gsi_irq_2_mcs_mapping_acc_n_table(enum gsihal_reg_name reg,
+	const void *fields, u32 *val)
+{
+	struct gsihal_reg_gsi_irq_2_mcs_mapping_acc_n_table *table =
+		(struct gsihal_reg_gsi_irq_2_mcs_mapping_acc_n_table *)fields;
+
+	GSI_SETFIELD_IN_REG(*val, !!table->valid_mcs_for_irq_0,
+		GSI_IRQ_2_MCS_MAPPING_ACCn_TABLE_VALID_MCS_FOR_IRQ0_SHFT,
+		GSI_IRQ_2_MCS_MAPPING_ACCn_TABLE_VALID_MCS_FOR_IRQ0_BMSK);
+	GSI_SETFIELD_IN_REG(*val, !!table->valid_mcs_for_irq_1,
+		GSI_IRQ_2_MCS_MAPPING_ACCn_TABLE_VALID_MCS_FOR_IRQ1_SHFT,
+		GSI_IRQ_2_MCS_MAPPING_ACCn_TABLE_VALID_MCS_FOR_IRQ1_BMSK);
+	GSI_SETFIELD_IN_REG(*val, !!table->valid_mcs_for_irq_2,
+		GSI_IRQ_2_MCS_MAPPING_ACCn_TABLE_VALID_MCS_FOR_IRQ2_SHFT,
+		GSI_IRQ_2_MCS_MAPPING_ACCn_TABLE_VALID_MCS_FOR_IRQ2_BMSK);
+	GSI_SETFIELD_IN_REG(*val, !!table->valid_mcs_for_irq_3,
+		GSI_IRQ_2_MCS_MAPPING_ACCn_TABLE_VALID_MCS_FOR_IRQ3_SHFT,
+		GSI_IRQ_2_MCS_MAPPING_ACCn_TABLE_VALID_MCS_FOR_IRQ3_BMSK);
+}
+
+static void gsireg_construct_gsi_debug_mutex_region_type_01(enum gsihal_reg_name reg,
+	const void *fields, u32 *val)
+{
+	struct gsihal_reg_gsi_debug_mutex_region_type_01 *regions =
+		(struct gsihal_reg_gsi_debug_mutex_region_type_01 *)fields;
+
+	GSI_SETFIELD_IN_REG(*val, !!regions->region_type_1,
+		GSI_DEBUG_MUTEX_REGION_TYPE_01_REGION_TYPE_1_SHFT,
+		GSI_DEBUG_MUTEX_REGION_TYPE_01_REGION_TYPE_1_BMSK);
+}
+
+static void gsireg_construct_gsi_debug_mutex_region_type_23(enum gsihal_reg_name reg,
+	const void *fields, u32 *val)
+{
+	struct gsihal_reg_gsi_debug_mutex_region_type_23 *regions =
+		(struct gsihal_reg_gsi_debug_mutex_region_type_23 *)fields;
+
+	GSI_SETFIELD_IN_REG(*val, !!regions->region_type_2,
+		GSI_DEBUG_MUTEX_REGION_TYPE_23_REGION_TYPE_2_SHFT,
+		GSI_DEBUG_MUTEX_REGION_TYPE_23_REGION_TYPE_2_BMSK);
+
+	GSI_SETFIELD_IN_REG(*val, !!regions->region_type_3,
+		GSI_DEBUG_MUTEX_REGION_TYPE_23_REGION_TYPE_3_SHFT,
+		GSI_DEBUG_MUTEX_REGION_TYPE_23_REGION_TYPE_3_BMSK);
+}
+
 /*
 * This table contains the info regarding each register for GSI1.0 and later.
 * Information like: offset and construct/parse functions.
@@ -1483,7 +1577,7 @@ static struct gsihal_reg_obj gsihal_reg_objs[GSI_VER_MAX][GSI_REG_MAX] = {
 	[GSI_VER_2_2][GSI_EE_n_GSI_HW_PARAM_2] = {
 	gsireg_construct_dummy, gsireg_parse_hw_param2_v2_2,
 	0x0001f040, 0x4000, 0 },
-	
+
 	/* GSIv2_5 */
 	[GSI_VER_2_5][GSI_EE_n_CNTXT_TYPE_IRQ_MSK] = {
 	gsireg_construct_dummy, gsireg_parse_dummy,
@@ -1995,6 +2089,838 @@ static struct gsihal_reg_obj gsihal_reg_objs[GSI_VER_MAX][GSI_REG_MAX] = {
 	[GSI_VER_3_0][GSI_GSI_MCS_PROFILING_MCS_IDLE_CNT_MSB] = {
 	gsireg_construct_dummy, gsireg_parse_dummy,
 	0x00001a78, 0, 0 },
+
+	/* GSIv7_0 */
+	[GSI_VER_7_0][GSI_GSI_IRAM_PTR_INT_NOTIFY_MCS] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x00004470, 0, 0 },
+	[GSI_VER_7_0][GSI_GSI_INST_RAM_n] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	-1, 0, 0},
+	[GSI_VER_7_0][GSI_GSI_SHRAM_n] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	-1, 0, 0},
+	[GSI_VER_7_0][GSI_GSI_INST_RAM_0] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x000a8000, GSI_GSI_INST_RAM_n_WORD_SZ, 0},
+	[GSI_VER_7_0][GSI_GSI_SHRAM_0] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x00006200, GSI_GSI_SHRAM_n_WORD_SZ, 0},
+	[GSI_VER_7_0][GSI_EE_n_GSI_CH_k_CNTXT_0] = {
+	gsireg_construct_ch_k_cntxt_0_v3_0, gsireg_parse_ch_k_cntxt_0_v3_0,
+	0x00018000, 0x12000, 0x80 },
+	[GSI_VER_7_0][GSI_EE_n_GSI_CH_k_CNTXT_1] = {
+	gsireg_construct_ch_k_cntxt_1_v3_0, gsireg_parse_ch_k_cntxt_1_v3_0,
+	0x00018004, 0x12000, 0x80 },
+	[GSI_VER_7_0][GSI_EE_n_GSI_CH_k_CNTXT_2] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x00018008, 0x12000, 0x80 },
+	[GSI_VER_7_0][GSI_EE_n_GSI_CH_k_CNTXT_3] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x0001800c, 0x12000, 0x80 },
+	[GSI_VER_7_0][GSI_EE_n_GSI_CH_k_CNTXT_4] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x00018010, 0x12000, 0x80 },
+	[GSI_VER_7_0][GSI_EE_n_GSI_CH_k_CNTXT_5] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x00018014, 0x12000, 0x80 },
+	[GSI_VER_7_0][GSI_EE_n_GSI_CH_k_CNTXT_6] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x00018018, 0x12000, 0x80 },
+	[GSI_VER_7_0][GSI_EE_n_GSI_CH_k_CNTXT_7] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x0001801c, 0x12000, 0x80 },
+	[GSI_VER_7_0][GSI_EE_n_GSI_CH_k_CNTXT_8] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x00018020, 0x12000, 0x80 },
+	[GSI_VER_7_0][GSI_EE_n_CH_k_CH_ALMST_EMPTY_THRSHOLD] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x00018028, 0x12000, 0x80 },
+	[GSI_VER_7_0][GSI_EE_n_GSI_CH_k_RE_FETCH_READ_PTR] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x00018040, 0x12000, 0x80 },
+	[GSI_VER_7_0][GSI_EE_n_GSI_CH_k_RE_FETCH_WRITE_PTR] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x00018044, 0x12000, 0x80 },
+	[GSI_VER_7_0][GSI_EE_n_GSI_CH_k_QOS] = {
+	gsireg_construct_ee_n_gsi_ch_k_qos_v3_0, gsireg_parse_dummy,
+	0x00018048, 0x12000, 0x80 },
+	[GSI_VER_7_0][GSI_EE_n_GSI_CH_k_SCRATCH_0] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x0001804c, 0x12000, 0x80 },
+	[GSI_VER_7_0][GSI_EE_n_GSI_CH_k_SCRATCH_1] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x00018050, 0x12000, 0x80 },
+	[GSI_VER_7_0][GSI_EE_n_GSI_CH_k_SCRATCH_2] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x00018054, 0x12000, 0x80 },
+	[GSI_VER_7_0][GSI_EE_n_GSI_CH_k_SCRATCH_3] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x00018058, 0x12000, 0x80 },
+	[GSI_VER_7_0][GSI_EE_n_GSI_CH_k_SCRATCH_4] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x0001805c, 0x12000, 0x80 },
+	[GSI_VER_7_0][GSI_EE_n_GSI_CH_k_SCRATCH_5] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x00018060, 0x12000, 0x80 },
+	[GSI_VER_7_0][GSI_EE_n_GSI_CH_k_SCRATCH_6] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x00018064, 0x12000, 0x80 },
+	[GSI_VER_7_0][GSI_EE_n_GSI_CH_k_SCRATCH_7] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x00018068, 0x12000, 0x80 },
+	[GSI_VER_7_0][GSI_EE_n_GSI_CH_k_SCRATCH_8] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x0001806c, 0x12000, 0x80 },
+	[GSI_VER_7_0][GSI_EE_n_GSI_CH_k_SCRATCH_9] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x00018070, 0x12000, 0x80 },
+	[GSI_VER_7_0][GSI_EE_n_EV_CH_k_CNTXT_0] = {
+	gsireg_construct_ev_ch_k_cntxt_0_v3_0, gsireg_parse_ev_ch_k_cntxt_0_v3_0,
+	0x00020000, 0x12000, 0x80 },
+	[GSI_VER_7_0][GSI_EE_n_EV_CH_k_CNTXT_1] = {
+	gsireg_construct_ev_ch_k_cntxt_1_v3_0, gsireg_parse_dummy,
+	0x00020004, 0x12000, 0x80 },
+	[GSI_VER_7_0][GSI_EE_n_EV_CH_k_CNTXT_2] = {
+	gsireg_construct_ev_ch_k_cntxt_2, gsireg_parse_dummy,
+	0x00020008, 0x12000, 0x80 },
+	[GSI_VER_7_0][GSI_EE_n_EV_CH_k_CNTXT_3] = {
+	gsireg_construct_ev_ch_k_cntxt_3, gsireg_parse_dummy,
+	0x0002000c, 0x12000, 0x80 },
+	[GSI_VER_7_0][GSI_EE_n_EV_CH_k_CNTXT_4] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x00020010, 0x12000, 0x80 },
+	[GSI_VER_7_0][GSI_EE_n_EV_CH_k_CNTXT_5] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x00020014, 0x12000, 0x80 },
+	[GSI_VER_7_0][GSI_EE_n_EV_CH_k_CNTXT_6] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x00020018, 0x12000, 0x80 },
+	[GSI_VER_7_0][GSI_EE_n_EV_CH_k_CNTXT_7] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x0002001c, 0x12000, 0x80 },
+	[GSI_VER_7_0][GSI_EE_n_EV_CH_k_CNTXT_8] = {
+	gsireg_construct_ev_ch_k_cntxt_8, gsireg_parse_dummy,
+	0x00020020, 0x12000, 0x80 },
+	[GSI_VER_7_0][GSI_EE_n_EV_CH_k_CNTXT_9] = {
+	gsireg_construct_ev_ch_k_cntxt_9, gsireg_parse_dummy,
+	0x00020024, 0x12000, 0x80 },
+	[GSI_VER_7_0][GSI_EE_n_EV_CH_k_CNTXT_10] = {
+	gsireg_construct_ev_ch_k_cntxt_10, gsireg_parse_dummy,
+	0x00020028, 0x12000, 0x80 },
+	[GSI_VER_7_0][GSI_EE_n_EV_CH_k_CNTXT_11] = {
+	gsireg_construct_ev_ch_k_cntxt_11, gsireg_parse_dummy,
+	0x0002002c, 0x12000, 0x80 },
+	[GSI_VER_7_0][GSI_EE_n_EV_CH_k_CNTXT_12] = {
+	gsireg_construct_ev_ch_k_cntxt_12, gsireg_parse_dummy,
+	0x00020030, 0x12000, 0x80 },
+	[GSI_VER_7_0][GSI_EE_n_EV_CH_k_CNTXT_13] = {
+	gsireg_construct_ev_ch_k_cntxt_13, gsireg_parse_dummy,
+	0x00020034, 0x12000, 0x80 },
+	[GSI_VER_7_0][GSI_EE_n_EV_CH_k_SCRATCH_0] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x00020048, 0x12000, 0x80 },
+	[GSI_VER_7_0][GSI_EE_n_EV_CH_k_SCRATCH_1] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x0002004c, 0x12000, 0x80 },
+	[GSI_VER_7_0][GSI_EE_n_GSI_CH_k_DOORBELL_0] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x00028000, 0x12000, 0x8 },
+	[GSI_VER_7_0][GSI_EE_n_GSI_CH_k_DOORBELL_1] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x00028004, 0x12000, 0x8 },
+	[GSI_VER_7_0][GSI_EE_n_EV_CH_k_DOORBELL_0] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x00028800, 0x12000, 0x8 },
+	[GSI_VER_7_0][GSI_EE_n_EV_CH_k_DOORBELL_1] = {
+	gsireg_construct_ev_ch_k_doorbell_1, gsireg_parse_dummy,
+	0x00028804, 0x12000, 0x8 },
+	[GSI_VER_7_0][GSI_EE_n_GSI_STATUS] = {
+	gsireg_construct_dummy, gsireg_parse_gsi_status,
+	0x00029000, 0x12000, 0 },
+	[GSI_VER_7_0][GSI_EE_n_GSI_CH_CMD] = {
+	gsireg_construct_ee_n_gsi_ch_cmd, gsireg_parse_dummy,
+	0x00029008, 0x12000, 0 },
+	[GSI_VER_7_0][GSI_EE_n_EV_CH_CMD] = {
+	gsireg_construct_ee_n_ev_ch_cmd, gsireg_parse_dummy,
+	0x00029010, 0x12000, 0 },
+	[GSI_VER_7_0][GSI_EE_n_GSI_EE_GENERIC_CMD] = {
+	gsireg_construct_gsi_ee_generic_cmd_v3_0, gsireg_parse_dummy,
+	0x00029018, 0x12000, 0 },
+	[GSI_VER_7_0][GSI_EE_n_GSI_HW_PARAM_2] = {
+	gsireg_construct_dummy, gsireg_parse_hw_param2_v3_0,
+	0x00029040, 0x12000, 0 },
+	[GSI_VER_7_0][GSI_EE_n_GSI_MCS_CODE_VER] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x00029048, 0x12000, 0 },
+	[GSI_VER_7_0][GSI_EE_n_GSI_HW_PARAM_4] = {
+	gsireg_construct_dummy, gsireg_parse_hw_param4_v3_0,
+	0x00029050, 0x12000, 0 },
+	[GSI_VER_7_0][GSI_EE_n_CNTXT_TYPE_IRQ] = {
+	gsireg_construct_dummy, gsireg_parse_ctx_type_irq,
+	0x00029080, 0x12000, 0 },
+	[GSI_VER_7_0][GSI_EE_n_CNTXT_TYPE_IRQ_MSK] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x00029088, 0x12000, 0 },
+	[GSI_VER_7_0][GSI_EE_n_CNTXT_SRC_GSI_CH_IRQ_k] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x00029090, 0x12000, 0x24 },
+	[GSI_VER_7_0][GSI_EE_n_CNTXT_SRC_GSI_CH_IRQ_MSK_k] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x00029094, 0x12000, 0x24 },
+	[GSI_VER_7_0][GSI_EE_n_CNTXT_SRC_GSI_CH_IRQ_CLR_k] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x00029098, 0x12000, 0x24 },
+	[GSI_VER_7_0][GSI_EE_n_CNTXT_SRC_EV_CH_IRQ_k] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x0002909c, 0x12000, 0x24 },
+	[GSI_VER_7_0][GSI_EE_n_CNTXT_SRC_EV_CH_IRQ_MSK_k] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x000290a0, 0x12000, 0x24 },
+	[GSI_VER_7_0][GSI_EE_n_CNTXT_SRC_EV_CH_IRQ_CLR_k] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x000290a4, 0x12000, 0x24 },
+	[GSI_VER_7_0][GSI_EE_n_CNTXT_SRC_IEOB_IRQ_k] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x000290a8, 0x12000, 0x24 },
+	[GSI_VER_7_0][GSI_EE_n_CNTXT_SRC_IEOB_IRQ_MSK_k] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x000290ac, 0x12000, 0x24 },
+	[GSI_VER_7_0][GSI_EE_n_CNTXT_SRC_IEOB_IRQ_CLR_k] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x000290b0, 0x12000, 0x24 },
+	[GSI_VER_7_0][GSI_EE_n_CNTXT_GLOB_IRQ_STTS] = {
+	gsireg_construct_dummy, gsireg_parse_cntxt_glob_irq_stts,
+	0x00029200, 0x12000, 0 },
+	[GSI_VER_7_0][GSI_EE_n_CNTXT_GLOB_IRQ_EN] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x00029204, 0x12000, 0 },
+	[GSI_VER_7_0][GSI_EE_n_CNTXT_GLOB_IRQ_CLR] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x00029208, 0x12000, 0 },
+	[GSI_VER_7_0][GSI_EE_n_CNTXT_GSI_IRQ_STTS] = {
+	gsireg_construct_dummy, gsireg_parse_cntxt_gsi_irq_stts_v7_0,
+	0x0002920c, 0x12000, 0 },
+	[GSI_VER_7_0][GSI_EE_n_CNTXT_GSI_IRQ_EN] = {
+	gsireg_construct_cntxt_gsi_irq_en_v7_0, gsireg_parse_dummy,
+	0x00029210, 0x12000, 0 },
+	[GSI_VER_7_0][GSI_EE_n_CNTXT_GSI_IRQ_CLR] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x00029214, 0x12000, 0 },
+	[GSI_VER_7_0][GSI_EE_n_CNTXT_MSI_BASE_LSB] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x00029230, 0x12000, 0 },
+	[GSI_VER_7_0][GSI_EE_n_CNTXT_MSI_BASE_MSB] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x00029234, 0x12000, 0 },
+	[GSI_VER_7_0][GSI_EE_n_CNTXT_INTSET] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x00029220, 0x12000, 0 },
+	[GSI_VER_7_0][GSI_EE_n_ERROR_LOG] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x00029240, 0x12000, 0 },
+	[GSI_VER_7_0][GSI_EE_n_ERROR_LOG_CLR] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x00029244, 0x12000, 0 },
+	[GSI_VER_7_0][GSI_EE_n_CNTXT_SCRATCH_0] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x00029400, 0x12000, 0},
+	[GSI_VER_7_0][GSI_INTER_EE_n_SRC_GSI_CH_IRQ_k] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x00010018, 0x1000, 0x18 },
+	[GSI_VER_7_0][GSI_INTER_EE_n_SRC_GSI_CH_IRQ_CLR_k] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x00010020, 0x1000, 0x18 },
+	[GSI_VER_7_0][GSI_INTER_EE_n_SRC_EV_CH_IRQ_k] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x00010024, 0x1000, 0x18 },
+	[GSI_VER_7_0][GSI_INTER_EE_n_SRC_EV_CH_IRQ_CLR_k] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x0001002c, 0x1000, 0x18 },
+	[GSI_VER_7_0][GSI_MAP_EE_n_CH_k_VP_TABLE] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x0000d200, 0x400, 0x4 },
+	[GSI_VER_7_0][GSI_GSI_MCS_PROFILING_BP_CNT_LSB] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x00005f5c, 0, 0 },
+	[GSI_VER_7_0][GSI_GSI_MCS_PROFILING_BP_CNT_MSB] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x00005f60, 0, 0 },
+	[GSI_VER_7_0][GSI_GSI_MCS_PROFILING_BP_AND_PENDING_CNT_LSB] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x00005f64, 0, 0 },
+	[GSI_VER_7_0][GSI_GSI_MCS_PROFILING_BP_AND_PENDING_CNT_MSB] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x00005f68, 0, 0 },
+	[GSI_VER_7_0][GSI_GSI_MCS_PROFILING_MCS_BUSY_CNT_LSB] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x00005f6c, 0, 0 },
+	[GSI_VER_7_0][GSI_GSI_MCS_PROFILING_MCS_BUSY_CNT_MSB] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x00005f70, 0, 0 },
+	[GSI_VER_7_0][GSI_GSI_MCS_PROFILING_MCS_IDLE_CNT_LSB] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x00005f74, 0, 0 },
+	[GSI_VER_7_0][GSI_GSI_MCS_PROFILING_MCS_IDLE_CNT_MSB] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x00005f78, 0, 0 },
+	[GSI_VER_7_0][GSI_GSI_PERIPH_BASE_ADDR_MSB] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x0000401c, 0, 0},
+	[GSI_VER_7_0][GSI_GSI_PERIPH_BASE_ADDR_LSB] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x00004018, 0, 0},
+	[GSI_VER_7_0][GSI_GSI_CFG] = {
+	gsireg_construct_gsi_cfg, gsireg_parse_dummy,
+	0x00004000, 0, 0},
+	[GSI_VER_7_0][GSI_IC_DISABLE_CHNL_BCK_PRS_LSB] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	-1, 0, 0},
+	[GSI_VER_7_0][GSI_IC_DISABLE_CHNL_BCK_PRS_MSB] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	-1, 0, 0},
+	[GSI_VER_7_0][GSI_IC_GEN_EVNT_BCK_PRS_LSB] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	-1, 0, 0},
+	[GSI_VER_7_0][GSI_IC_GEN_EVNT_BCK_PRS_MSB] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	-1, 0, 0},
+	[GSI_VER_7_0][GSI_IC_GEN_INT_BCK_PRS_LSB] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	-1, 0, 0},
+	[GSI_VER_7_0][GSI_IC_GEN_INT_BCK_PRS_MSB] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	-1, 0, 0},
+	[GSI_VER_7_0][GSI_IC_STOP_INT_MOD_BCK_PRS_LSB] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	-1, 0, 0},
+	[GSI_VER_7_0][GSI_IC_STOP_INT_MOD_BCK_PRS_MSB] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	-1, 0, 0},
+	[GSI_VER_7_0][GSI_IC_PROCESS_DESC_BCK_PRS_LSB] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	-1, 0, 0},
+	[GSI_VER_7_0][GSI_IC_PROCESS_DESC_BCK_PRS_MSB] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	-1, 0, 0},
+	[GSI_VER_7_0][GSI_IC_TLV_STOP_BCK_PRS_LSB] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	-1, 0, 0},
+	[GSI_VER_7_0][GSI_IC_TLV_STOP_BCK_PRS_MSB] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	-1, 0, 0},
+	[GSI_VER_7_0][GSI_IC_TLV_RESET_BCK_PRS_LSB] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	-1, 0, 0},
+	[GSI_VER_7_0][GSI_IC_TLV_RESET_BCK_PRS_MSB] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	-1, 0, 0},
+	[GSI_VER_7_0][GSI_IC_RGSTR_TIMER_BCK_PRS_LSB] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	-1, 0, 0},
+	[GSI_VER_7_0][GSI_IC_RGSTR_TIMER_BCK_PRS_MSB] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	-1, 0, 0},
+	[GSI_VER_7_0][GSI_IC_READ_BCK_PRS_LSB] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	-1, 0, 0},
+	[GSI_VER_7_0][GSI_IC_READ_BCK_PRS_MSB] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	-1, 0, 0},
+	[GSI_VER_7_0][GSI_IC_WRITE_BCK_PRS_LSB] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	-1, 0, 0},
+	[GSI_VER_7_0][GSI_IC_WRITE_BCK_PRS_MSB] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	-1, 0, 0},
+	[GSI_VER_7_0][GSI_EE_n_GSI_DEBUG_PC_FOR_DEBUG] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x00005048, 0, 0},
+	[GSI_VER_7_0][GSI_EE_n_GSI_DEBUG_BUSY_REG] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x00005010, 0, 0},
+	[GSI_VER_7_0][GSI_GSI_IRAM_PTR_CH_CMD] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x00004400, 0, 0},
+	[GSI_VER_7_0][GSI_GSI_IRAM_PTR_CH_DB] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x00004418, 0, 0},
+	[GSI_VER_7_0][GSI_GSI_IRAM_PTR_CH_DIS_COMP] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x00004424, 0, 0},
+	[GSI_VER_7_0][GSI_GSI_IRAM_PTR_CH_EMPTY] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x00004428, 0, 0},
+	[GSI_VER_7_0][GSI_GSI_IRAM_PTR_EE_GENERIC_CMD] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x00004404, 0, 0},
+	[GSI_VER_7_0][GSI_GSI_IRAM_PTR_EVENT_GEN_COMP] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x0000442c, 0, 0},
+	[GSI_VER_7_0][GSI_GSI_IRAM_PTR_INT_MOD_STOPPED] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x0000444c, 0, 0},
+	[GSI_VER_7_0][GSI_GSI_IRAM_PTR_PERIPH_IF_TLV_IN_0] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x00004430, 0, 0},
+	[GSI_VER_7_0][GSI_GSI_IRAM_PTR_PERIPH_IF_TLV_IN_2] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x00004434, 0, 0},
+	[GSI_VER_7_0][GSI_GSI_IRAM_PTR_PERIPH_IF_TLV_IN_1] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x00004438, 0, 0},
+	[GSI_VER_7_0][GSI_GSI_IRAM_PTR_NEW_RE] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x00004420, 0, 0},
+	[GSI_VER_7_0][GSI_GSI_IRAM_PTR_MSI_DB] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x00004414, 0, 0 },
+	[GSI_VER_7_0][GSI_GSI_MCS_CFG] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x0000f000, 0, 0},
+	[GSI_VER_7_0][GSI_GSI_IRAM_PTR_TLV_CH_NOT_FULL] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x00004408, 0, 0},
+	[GSI_VER_7_0][GSI_GSI_IRAM_PTR_WRITE_ENG_COMP] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x00004440, 0, 0},
+	[GSI_VER_7_0][GSI_GSI_IRAM_PTR_READ_ENG_COMP] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x00004444, 0, 0},
+	[GSI_VER_7_0][GSI_GSI_IRAM_PTR_TIMER_EXPIRED] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x0000443c, 0, 0},
+	[GSI_VER_7_0][GSI_IRQ_2_MCS_MAPPING_ACCn_TABLE0] = {
+	gsireg_construct_gsi_irq_2_mcs_mapping_acc_n_table, gsireg_parse_dummy,
+	0x00004600, 0x8, 0},
+	[GSI_VER_7_0][GSI_IRQ_2_MCS_MAPPING_ACCn_TABLE1] = {
+	gsireg_construct_gsi_irq_2_mcs_mapping_acc_n_table, gsireg_parse_dummy,
+	0x00004604, 0x8, 0},
+	[GSI_VER_7_0][GSI_MAX_TRE_TLV_n] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0xf1c04500, 0x4, 0},
+	[GSI_VER_7_0][GSI_DEBUG_MUTEX_REGION_TYPE_01] = {
+	gsireg_construct_gsi_debug_mutex_region_type_01, gsireg_parse_dummy,
+	0xf1c05024, 0, 0},
+	[GSI_VER_7_0][GSI_DEBUG_MUTEX_REGION_TYPE_23] = {
+	gsireg_construct_gsi_debug_mutex_region_type_23, gsireg_parse_dummy,
+	0xf1c05028, 0, 0},
+
+	/* GSIv7_1 */
+	[GSI_VER_7_1][GSI_GSI_IRAM_PTR_INT_NOTIFY_MCS] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x00004470, 0, 0 },
+	[GSI_VER_7_1][GSI_GSI_INST_RAM_n] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	-1, 0, 0},
+	[GSI_VER_7_1][GSI_GSI_SHRAM_n] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	-1, 0, 0},
+	[GSI_VER_7_1][GSI_GSI_INST_RAM_0] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x000a8000, GSI_GSI_INST_RAM_n_WORD_SZ, 0},
+	[GSI_VER_7_1][GSI_GSI_SHRAM_0] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x00006200, GSI_GSI_SHRAM_n_WORD_SZ, 0},
+	[GSI_VER_7_1][GSI_EE_n_GSI_CH_k_CNTXT_0] = {
+	gsireg_construct_ch_k_cntxt_0_v3_0, gsireg_parse_ch_k_cntxt_0_v3_0,
+	0x00018000, 0x12000, 0x80 },
+	[GSI_VER_7_1][GSI_EE_n_GSI_CH_k_CNTXT_1] = {
+	gsireg_construct_ch_k_cntxt_1_v3_0, gsireg_parse_ch_k_cntxt_1_v3_0,
+	0x00018004, 0x12000, 0x80 },
+	[GSI_VER_7_1][GSI_EE_n_GSI_CH_k_CNTXT_2] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x00018008, 0x12000, 0x80 },
+	[GSI_VER_7_1][GSI_EE_n_GSI_CH_k_CNTXT_3] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x0001800c, 0x12000, 0x80 },
+	[GSI_VER_7_1][GSI_EE_n_GSI_CH_k_CNTXT_4] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x00018010, 0x12000, 0x80 },
+	[GSI_VER_7_1][GSI_EE_n_GSI_CH_k_CNTXT_5] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x00018014, 0x12000, 0x80 },
+	[GSI_VER_7_1][GSI_EE_n_GSI_CH_k_CNTXT_6] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x00018018, 0x12000, 0x80 },
+	[GSI_VER_7_1][GSI_EE_n_GSI_CH_k_CNTXT_7] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x0001801c, 0x12000, 0x80 },
+	[GSI_VER_7_1][GSI_EE_n_GSI_CH_k_CNTXT_8] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x00018020, 0x12000, 0x80 },
+	[GSI_VER_7_1][GSI_EE_n_CH_k_CH_ALMST_EMPTY_THRSHOLD] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x00018028, 0x12000, 0x80 },
+	[GSI_VER_7_1][GSI_EE_n_GSI_CH_k_RE_FETCH_READ_PTR] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x00018040, 0x12000, 0x80 },
+	[GSI_VER_7_1][GSI_EE_n_GSI_CH_k_RE_FETCH_WRITE_PTR] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x00018044, 0x12000, 0x80 },
+	[GSI_VER_7_1][GSI_EE_n_GSI_CH_k_QOS] = {
+	gsireg_construct_ee_n_gsi_ch_k_qos_v3_0, gsireg_parse_dummy,
+	0x00018048, 0x12000, 0x80 },
+	[GSI_VER_7_1][GSI_EE_n_GSI_CH_k_SCRATCH_0] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x0001804c, 0x12000, 0x80 },
+	[GSI_VER_7_1][GSI_EE_n_GSI_CH_k_SCRATCH_1] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x00018050, 0x12000, 0x80 },
+	[GSI_VER_7_1][GSI_EE_n_GSI_CH_k_SCRATCH_2] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x00018054, 0x12000, 0x80 },
+	[GSI_VER_7_1][GSI_EE_n_GSI_CH_k_SCRATCH_3] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x00018058, 0x12000, 0x80 },
+	[GSI_VER_7_1][GSI_EE_n_GSI_CH_k_SCRATCH_4] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x0001805c, 0x12000, 0x80 },
+	[GSI_VER_7_1][GSI_EE_n_GSI_CH_k_SCRATCH_5] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x00018060, 0x12000, 0x80 },
+	[GSI_VER_7_1][GSI_EE_n_GSI_CH_k_SCRATCH_6] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x00018064, 0x12000, 0x80 },
+	[GSI_VER_7_1][GSI_EE_n_GSI_CH_k_SCRATCH_7] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x00018068, 0x12000, 0x80 },
+	[GSI_VER_7_1][GSI_EE_n_GSI_CH_k_SCRATCH_8] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x0001806c, 0x12000, 0x80 },
+	[GSI_VER_7_1][GSI_EE_n_GSI_CH_k_SCRATCH_9] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x00018070, 0x12000, 0x80 },
+	[GSI_VER_7_1][GSI_EE_n_EV_CH_k_CNTXT_0] = {
+	gsireg_construct_ev_ch_k_cntxt_0_v3_0, gsireg_parse_ev_ch_k_cntxt_0_v3_0,
+	0x00020000, 0x12000, 0x80 },
+	[GSI_VER_7_1][GSI_EE_n_EV_CH_k_CNTXT_1] = {
+	gsireg_construct_ev_ch_k_cntxt_1_v3_0, gsireg_parse_dummy,
+	0x00020004, 0x12000, 0x80 },
+	[GSI_VER_7_1][GSI_EE_n_EV_CH_k_CNTXT_2] = {
+	gsireg_construct_ev_ch_k_cntxt_2, gsireg_parse_dummy,
+	0x00020008, 0x12000, 0x80 },
+	[GSI_VER_7_1][GSI_EE_n_EV_CH_k_CNTXT_3] = {
+	gsireg_construct_ev_ch_k_cntxt_3, gsireg_parse_dummy,
+	0x0002000c, 0x12000, 0x80 },
+	[GSI_VER_7_1][GSI_EE_n_EV_CH_k_CNTXT_4] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x00020010, 0x12000, 0x80 },
+	[GSI_VER_7_1][GSI_EE_n_EV_CH_k_CNTXT_5] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x00020014, 0x12000, 0x80 },
+	[GSI_VER_7_1][GSI_EE_n_EV_CH_k_CNTXT_6] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x00020018, 0x12000, 0x80 },
+	[GSI_VER_7_1][GSI_EE_n_EV_CH_k_CNTXT_7] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x0002001c, 0x12000, 0x80 },
+	[GSI_VER_7_1][GSI_EE_n_EV_CH_k_CNTXT_8] = {
+	gsireg_construct_ev_ch_k_cntxt_8, gsireg_parse_dummy,
+	0x00020020, 0x12000, 0x80 },
+	[GSI_VER_7_1][GSI_EE_n_EV_CH_k_CNTXT_9] = {
+	gsireg_construct_ev_ch_k_cntxt_9, gsireg_parse_dummy,
+	0x00020024, 0x12000, 0x80 },
+	[GSI_VER_7_1][GSI_EE_n_EV_CH_k_CNTXT_10] = {
+	gsireg_construct_ev_ch_k_cntxt_10, gsireg_parse_dummy,
+	0x00020028, 0x12000, 0x80 },
+	[GSI_VER_7_1][GSI_EE_n_EV_CH_k_CNTXT_11] = {
+	gsireg_construct_ev_ch_k_cntxt_11, gsireg_parse_dummy,
+	0x0002002c, 0x12000, 0x80 },
+	[GSI_VER_7_1][GSI_EE_n_EV_CH_k_CNTXT_12] = {
+	gsireg_construct_ev_ch_k_cntxt_12, gsireg_parse_dummy,
+	0x00020030, 0x12000, 0x80 },
+	[GSI_VER_7_1][GSI_EE_n_EV_CH_k_CNTXT_13] = {
+	gsireg_construct_ev_ch_k_cntxt_13, gsireg_parse_dummy,
+	0x00020034, 0x12000, 0x80 },
+	[GSI_VER_7_1][GSI_EE_n_EV_CH_k_SCRATCH_0] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x00020048, 0x12000, 0x80 },
+	[GSI_VER_7_1][GSI_EE_n_EV_CH_k_SCRATCH_1] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x0002004c, 0x12000, 0x80 },
+	[GSI_VER_7_1][GSI_EE_n_GSI_CH_k_DOORBELL_0] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x00028000, 0x12000, 0x8 },
+	[GSI_VER_7_1][GSI_EE_n_GSI_CH_k_DOORBELL_1] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x00028004, 0x12000, 0x8 },
+	[GSI_VER_7_1][GSI_EE_n_EV_CH_k_DOORBELL_0] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x00028800, 0x12000, 0x8 },
+	[GSI_VER_7_1][GSI_EE_n_EV_CH_k_DOORBELL_1] = {
+	gsireg_construct_ev_ch_k_doorbell_1, gsireg_parse_dummy,
+	0x00028804, 0x12000, 0x8 },
+	[GSI_VER_7_1][GSI_EE_n_GSI_STATUS] = {
+	gsireg_construct_dummy, gsireg_parse_gsi_status,
+	0x00029000, 0x12000, 0 },
+	[GSI_VER_7_1][GSI_EE_n_GSI_CH_CMD] = {
+	gsireg_construct_ee_n_gsi_ch_cmd, gsireg_parse_dummy,
+	0x00029008, 0x12000, 0 },
+	[GSI_VER_7_1][GSI_EE_n_EV_CH_CMD] = {
+	gsireg_construct_ee_n_ev_ch_cmd, gsireg_parse_dummy,
+	0x00029010, 0x12000, 0 },
+	[GSI_VER_7_1][GSI_EE_n_GSI_EE_GENERIC_CMD] = {
+	gsireg_construct_gsi_ee_generic_cmd_v3_0, gsireg_parse_dummy,
+	0x00029018, 0x12000, 0 },
+	[GSI_VER_7_1][GSI_EE_n_GSI_HW_PARAM_2] = {
+	gsireg_construct_dummy, gsireg_parse_hw_param2_v3_0,
+	0x00029040, 0x12000, 0 },
+	[GSI_VER_7_1][GSI_EE_n_GSI_MCS_CODE_VER] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x00029048, 0x12000, 0 },
+	[GSI_VER_7_1][GSI_EE_n_GSI_HW_PARAM_4] = {
+	gsireg_construct_dummy, gsireg_parse_hw_param4_v3_0,
+	0x00029050, 0x12000, 0 },
+	[GSI_VER_7_1][GSI_EE_n_CNTXT_TYPE_IRQ] = {
+	gsireg_construct_dummy, gsireg_parse_ctx_type_irq,
+	0x00029080, 0x12000, 0 },
+	[GSI_VER_7_1][GSI_EE_n_CNTXT_TYPE_IRQ_MSK] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x00029088, 0x12000, 0 },
+	[GSI_VER_7_1][GSI_EE_n_CNTXT_SRC_GSI_CH_IRQ_k] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x00029090, 0x12000, 0x24 },
+	[GSI_VER_7_1][GSI_EE_n_CNTXT_SRC_GSI_CH_IRQ_MSK_k] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x00029094, 0x12000, 0x24 },
+	[GSI_VER_7_1][GSI_EE_n_CNTXT_SRC_GSI_CH_IRQ_CLR_k] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x00029098, 0x12000, 0x24 },
+	[GSI_VER_7_1][GSI_EE_n_CNTXT_SRC_EV_CH_IRQ_k] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x0002909c, 0x12000, 0x24 },
+	[GSI_VER_7_1][GSI_EE_n_CNTXT_SRC_EV_CH_IRQ_MSK_k] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x000290a0, 0x12000, 0x24 },
+	[GSI_VER_7_1][GSI_EE_n_CNTXT_SRC_EV_CH_IRQ_CLR_k] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x000290a4, 0x12000, 0x24 },
+	[GSI_VER_7_1][GSI_EE_n_CNTXT_SRC_IEOB_IRQ_k] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x000290a8, 0x12000, 0x24 },
+	[GSI_VER_7_1][GSI_EE_n_CNTXT_SRC_IEOB_IRQ_MSK_k] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x000290ac, 0x12000, 0x24 },
+	[GSI_VER_7_1][GSI_EE_n_CNTXT_SRC_IEOB_IRQ_CLR_k] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x000290b0, 0x12000, 0x24 },
+	[GSI_VER_7_1][GSI_EE_n_CNTXT_GLOB_IRQ_STTS] = {
+	gsireg_construct_dummy, gsireg_parse_cntxt_glob_irq_stts,
+	0x00029200, 0x12000, 0 },
+	[GSI_VER_7_1][GSI_EE_n_CNTXT_GLOB_IRQ_EN] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x00029204, 0x12000, 0 },
+	[GSI_VER_7_1][GSI_EE_n_CNTXT_GLOB_IRQ_CLR] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x00029208, 0x12000, 0 },
+	[GSI_VER_7_1][GSI_EE_n_CNTXT_GSI_IRQ_STTS] = {
+	gsireg_construct_dummy, gsireg_parse_cntxt_gsi_irq_stts_v7_0,
+	0x0002920c, 0x12000, 0 },
+	[GSI_VER_7_1][GSI_EE_n_CNTXT_GSI_IRQ_EN] = {
+	gsireg_construct_cntxt_gsi_irq_en_v7_0, gsireg_parse_dummy,
+	0x00029210, 0x12000, 0 },
+	[GSI_VER_7_1][GSI_EE_n_CNTXT_GSI_IRQ_CLR] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x00029214, 0x12000, 0 },
+	[GSI_VER_7_1][GSI_EE_n_CNTXT_MSI_BASE_LSB] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x00029230, 0x12000, 0 },
+	[GSI_VER_7_1][GSI_EE_n_CNTXT_MSI_BASE_MSB] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x00029234, 0x12000, 0 },
+	[GSI_VER_7_1][GSI_EE_n_CNTXT_INTSET] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x00029220, 0x12000, 0 },
+	[GSI_VER_7_1][GSI_EE_n_ERROR_LOG] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x00029240, 0x12000, 0 },
+	[GSI_VER_7_1][GSI_EE_n_ERROR_LOG_CLR] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x00029244, 0x12000, 0 },
+	[GSI_VER_7_1][GSI_EE_n_CNTXT_SCRATCH_0] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x00029400, 0x12000, 0},
+	[GSI_VER_7_1][GSI_INTER_EE_n_SRC_GSI_CH_IRQ_k] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x00010018, 0x1000, 0x18 },
+	[GSI_VER_7_1][GSI_INTER_EE_n_SRC_GSI_CH_IRQ_CLR_k] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x00010020, 0x1000, 0x18 },
+	[GSI_VER_7_1][GSI_INTER_EE_n_SRC_EV_CH_IRQ_k] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x00010024, 0x1000, 0x18 },
+	[GSI_VER_7_1][GSI_INTER_EE_n_SRC_EV_CH_IRQ_CLR_k] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x0001002c, 0x1000, 0x18 },
+	[GSI_VER_7_1][GSI_MAP_EE_n_CH_k_VP_TABLE] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x0000d200, 0x400, 0x4 },
+	[GSI_VER_7_1][GSI_GSI_MCS_PROFILING_BP_CNT_LSB] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x00005f5c, 0, 0 },
+	[GSI_VER_7_1][GSI_GSI_MCS_PROFILING_BP_CNT_MSB] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x00005f60, 0, 0 },
+	[GSI_VER_7_1][GSI_GSI_MCS_PROFILING_BP_AND_PENDING_CNT_LSB] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x00005f64, 0, 0 },
+	[GSI_VER_7_1][GSI_GSI_MCS_PROFILING_BP_AND_PENDING_CNT_MSB] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x00005f68, 0, 0 },
+	[GSI_VER_7_1][GSI_GSI_MCS_PROFILING_MCS_BUSY_CNT_LSB] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x00005f6c, 0, 0 },
+	[GSI_VER_7_1][GSI_GSI_MCS_PROFILING_MCS_BUSY_CNT_MSB] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x00005f70, 0, 0 },
+	[GSI_VER_7_1][GSI_GSI_MCS_PROFILING_MCS_IDLE_CNT_LSB] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x00005f74, 0, 0 },
+	[GSI_VER_7_1][GSI_GSI_MCS_PROFILING_MCS_IDLE_CNT_MSB] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x00005f78, 0, 0 },
+	[GSI_VER_7_1][GSI_GSI_PERIPH_BASE_ADDR_MSB] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x0000401c, 0, 0},
+	[GSI_VER_7_1][GSI_GSI_PERIPH_BASE_ADDR_LSB] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x00004018, 0, 0},
+	[GSI_VER_7_1][GSI_GSI_CFG] = {
+	gsireg_construct_gsi_cfg, gsireg_parse_dummy,
+	0x00004000, 0, 0},
+	[GSI_VER_7_1][GSI_IC_DISABLE_CHNL_BCK_PRS_LSB] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	-1, 0, 0},
+	[GSI_VER_7_1][GSI_IC_DISABLE_CHNL_BCK_PRS_MSB] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	-1, 0, 0},
+	[GSI_VER_7_1][GSI_IC_GEN_EVNT_BCK_PRS_LSB] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	-1, 0, 0},
+	[GSI_VER_7_1][GSI_IC_GEN_EVNT_BCK_PRS_MSB] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	-1, 0, 0},
+	[GSI_VER_7_1][GSI_IC_GEN_INT_BCK_PRS_LSB] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	-1, 0, 0},
+	[GSI_VER_7_1][GSI_IC_GEN_INT_BCK_PRS_MSB] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	-1, 0, 0},
+	[GSI_VER_7_1][GSI_IC_STOP_INT_MOD_BCK_PRS_LSB] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	-1, 0, 0},
+	[GSI_VER_7_1][GSI_IC_STOP_INT_MOD_BCK_PRS_MSB] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	-1, 0, 0},
+	[GSI_VER_7_1][GSI_IC_PROCESS_DESC_BCK_PRS_LSB] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	-1, 0, 0},
+	[GSI_VER_7_1][GSI_IC_PROCESS_DESC_BCK_PRS_MSB] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	-1, 0, 0},
+	[GSI_VER_7_1][GSI_IC_TLV_STOP_BCK_PRS_LSB] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	-1, 0, 0},
+	[GSI_VER_7_1][GSI_IC_TLV_STOP_BCK_PRS_MSB] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	-1, 0, 0},
+	[GSI_VER_7_1][GSI_IC_TLV_RESET_BCK_PRS_LSB] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	-1, 0, 0},
+	[GSI_VER_7_1][GSI_IC_TLV_RESET_BCK_PRS_MSB] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	-1, 0, 0},
+	[GSI_VER_7_1][GSI_IC_RGSTR_TIMER_BCK_PRS_LSB] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	-1, 0, 0},
+	[GSI_VER_7_1][GSI_IC_RGSTR_TIMER_BCK_PRS_MSB] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	-1, 0, 0},
+	[GSI_VER_7_1][GSI_IC_READ_BCK_PRS_LSB] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	-1, 0, 0},
+	[GSI_VER_7_1][GSI_IC_READ_BCK_PRS_MSB] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	-1, 0, 0},
+	[GSI_VER_7_1][GSI_IC_WRITE_BCK_PRS_LSB] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	-1, 0, 0},
+	[GSI_VER_7_1][GSI_IC_WRITE_BCK_PRS_MSB] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	-1, 0, 0},
+	[GSI_VER_7_1][GSI_EE_n_GSI_DEBUG_PC_FOR_DEBUG] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x00005048, 0, 0},
+	[GSI_VER_7_1][GSI_EE_n_GSI_DEBUG_BUSY_REG] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x00005010, 0, 0},
+	[GSI_VER_7_1][GSI_GSI_IRAM_PTR_CH_CMD] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x00004400, 0, 0},
+	[GSI_VER_7_1][GSI_GSI_IRAM_PTR_CH_DB] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x00004418, 0, 0},
+	[GSI_VER_7_1][GSI_GSI_IRAM_PTR_CH_DIS_COMP] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x00004424, 0, 0},
+	[GSI_VER_7_1][GSI_GSI_IRAM_PTR_CH_EMPTY] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x00004428, 0, 0},
+	[GSI_VER_7_1][GSI_GSI_IRAM_PTR_EE_GENERIC_CMD] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x00004404, 0, 0},
+	[GSI_VER_7_1][GSI_GSI_IRAM_PTR_EVENT_GEN_COMP] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x0000442c, 0, 0},
+	[GSI_VER_7_1][GSI_GSI_IRAM_PTR_INT_MOD_STOPPED] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x0000444c, 0, 0},
+	[GSI_VER_7_1][GSI_GSI_IRAM_PTR_PERIPH_IF_TLV_IN_0] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x00004430, 0, 0},
+	[GSI_VER_7_1][GSI_GSI_IRAM_PTR_PERIPH_IF_TLV_IN_2] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x00004434, 0, 0},
+	[GSI_VER_7_1][GSI_GSI_IRAM_PTR_PERIPH_IF_TLV_IN_1] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x00004438, 0, 0},
+	[GSI_VER_7_1][GSI_GSI_IRAM_PTR_NEW_RE] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x00004420, 0, 0},
+	[GSI_VER_7_1][GSI_GSI_IRAM_PTR_MSI_DB] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x00004414, 0, 0 },
+	[GSI_VER_7_1][GSI_GSI_MCS_CFG] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x0000f000, 0, 0},
+	[GSI_VER_7_1][GSI_GSI_IRAM_PTR_TLV_CH_NOT_FULL] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x00004408, 0, 0},
+	[GSI_VER_7_1][GSI_GSI_IRAM_PTR_WRITE_ENG_COMP] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x00004440, 0, 0},
+	[GSI_VER_7_1][GSI_GSI_IRAM_PTR_READ_ENG_COMP] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x00004444, 0, 0},
+	[GSI_VER_7_1][GSI_GSI_IRAM_PTR_TIMER_EXPIRED] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0x0000443c, 0, 0},
+	[GSI_VER_7_1][GSI_IRQ_2_MCS_MAPPING_ACCn_TABLE0] = {
+	gsireg_construct_gsi_irq_2_mcs_mapping_acc_n_table, gsireg_parse_dummy,
+	0x00004600, 0x8, 0},
+	[GSI_VER_7_1][GSI_IRQ_2_MCS_MAPPING_ACCn_TABLE1] = {
+	gsireg_construct_gsi_irq_2_mcs_mapping_acc_n_table, gsireg_parse_dummy,
+	0x00004604, 0x8, 0},
+	[GSI_VER_7_1][GSI_MAX_TRE_TLV_n] = {
+	gsireg_construct_dummy, gsireg_parse_dummy,
+	0xf1c04500, 0x4, 0},
+	[GSI_VER_7_1][GSI_DEBUG_MUTEX_REGION_TYPE_01] = {
+	gsireg_construct_gsi_debug_mutex_region_type_01, gsireg_parse_dummy,
+	0xf1c05024, 0, 0},
+	[GSI_VER_7_1][GSI_DEBUG_MUTEX_REGION_TYPE_23] = {
+	gsireg_construct_gsi_debug_mutex_region_type_23, gsireg_parse_dummy,
+	0xf1c05028, 0, 0},
 };
 
 /*
@@ -2312,7 +3238,10 @@ EXPORT_SYMBOL(gsihal_get_reg_nk_ofst);
 */
 u32 gsihal_get_bit_map_array_size(void)
 {
-	return GSI_CH_BIT_MAP_ARR_SIZE;
+	if (gsihal_ctx->gsi_ver == GSI_VER_7_1)
+		return GSI_CH_BIT_MAP_ARR_SIZE_V7_1;
+	else
+		return GSI_CH_BIT_MAP_ARR_SIZE;
 }
 
 /*
@@ -2424,6 +3353,12 @@ unsigned long gsihal_get_inst_ram_size(void)
 		break;
 	case GSI_VER_5_2:
 		maxn = GSI_V5_2_GSI_INST_RAM_n_MAXn;
+		break;
+	case GSI_VER_7_0:
+		maxn = GSI_V7_0_GSI_INST_RAM_n_MAXn;
+		break;
+	case GSI_VER_7_1:
+		maxn = GSI_V7_1_GSI_INST_RAM_n_MAXn;
 		break;
 	case GSI_VER_ERR:
 	case GSI_VER_MAX:
