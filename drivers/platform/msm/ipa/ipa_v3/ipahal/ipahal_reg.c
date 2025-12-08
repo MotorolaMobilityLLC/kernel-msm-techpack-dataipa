@@ -6588,7 +6588,7 @@ static struct ipahal_reg_obj ipahal_reg_objs[IPA_HW_MAX][IPA_REG_MAX] = {
 		-1, 0x1000, 0, 0, 0, 0},
 	[IPA_HW_v7_1][IPA_IRQ_EE_UC_n] = {
 		ipareg_construct_dummy, ipareg_parse_dummy,
-		0x001b001c, 0x1000, 0, 0, 1, 0},
+		0x001b01c, 0x1000, 0, 0, 1, 0},
 	[IPA_HW_v7_1][IPA_FEC_ADDR_EE_n] = {
 		ipareg_construct_dummy, ipareg_parse_dummy,
 		-1, 0, 0, 0, 0, 0},
