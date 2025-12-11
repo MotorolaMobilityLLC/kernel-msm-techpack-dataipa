@@ -591,6 +591,14 @@ static int ipa3_setup_wdi3_gsi_channel(u8 is_smmu_enabled,
 
 					ch_scratch.wdi3_v2.bank_id = info->rx_bank_id;
 				}
+				/* Update bank id. */
+				if (ipa_get_wdi_version() >= IPA_WDI_5) {
+					int ret = ipa_wdi_update_bank_id(0, ch_scratch.wdi3_v2.bank_id);
+					if (ret) {
+						IPAERR("failed to update bank id: %d\n", ret);
+						goto fail_write_scratch;
+					}
+				}
 		}
 
 		ch_scratch.wdi3_v2.qmap_id = 0;
