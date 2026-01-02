@@ -801,6 +801,8 @@ int ipa_ipv6ct_add_rule(uint32_t table_handle, const ipa_ipv6ct_rule* user_rule,
 
 	IPADBG("\n");
 
+	CT_BREAK_TBL_HDL(table_handle, nmi, table_handle);
+
 	IPADBG("Passed Table handle: 0x%x\n", table_handle);
 
     if (ct_cache_ptr->ipa_desc->ver >= IPA_HW_v7_0) {
@@ -2380,7 +2382,7 @@ static int ct_gen_chain_stats(
 
 	uint32_t             chain_len = 0;
 
-	BREAK_RULE_HDL(table_ptr, rule_hdl, nmi, is_expn_tbl, rule_index);
+	BREAK_RULE_HDL(table_ptr, rule_hdl, is_expn_tbl, rule_index);
 
 	if ( is_expn_tbl )
 	{
