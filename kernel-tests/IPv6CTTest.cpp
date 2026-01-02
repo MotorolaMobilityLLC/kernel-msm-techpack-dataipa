@@ -174,6 +174,37 @@ public:
 		return retval;
 	}
 
+	bool Setup()
+	{
+		bool bRetVal = true;
+
+		if (SetupKernelModule() != true)
+			return bRetVal;
+
+		m_producer.Open(INTERFACE0_TO_IPA_DATA_PATH, INTERFACE0_FROM_IPA_DATA_PATH);
+
+		m_consumer.Open(INTERFACE1_TO_IPA_DATA_PATH, INTERFACE1_FROM_IPA_DATA_PATH);
+		m_consumer2.Open(INTERFACE2_TO_IPA_DATA_PATH, INTERFACE2_FROM_IPA_DATA_PATH);
+		m_defaultConsumer.Open(INTERFACE3_TO_IPA_DATA_PATH, INTERFACE3_FROM_IPA_DATA_PATH);
+
+		if (!m_routing.DeviceNodeIsOpened())
+		{
+			printf("Routing block is not ready for immediate commands!\n");
+			return false;
+		}
+
+		if (!m_filtering.DeviceNodeIsOpened())
+		{
+			printf("Filtering block is not ready for immediate commands!\n");
+			return false;
+		}
+
+		m_routing.Reset(IPA_IP_v4); // This will issue a Reset command to the Filtering as well
+		m_routing.Reset(IPA_IP_v6); // This will issue a Reset command to the Filtering as well
+		return true;
+	} // Setup()
+
+
 	bool Setup(bool en_status = false, bool ct_suppress = false)
 	{
 		bool bRetVal = true;
@@ -479,6 +510,7 @@ public:
 
 	void InitIpv6ctRule(ipa_ipv6ct_rule& rule, uint64_t change_bit) const
 	{
+		memset(&rule, 0, sizeof(rule));
 		rule.dest_ipv6_lsb = m_outbound_dst_addr_lsb ^ change_bit;
 		rule.dest_ipv6_msb = m_outbound_dst_addr_msb;
 		rule.dest_port = m_outbound_dst_port;
@@ -662,6 +694,43 @@ public:
 		return true;
 	}// AddRoutingFilteringRules()
 
+	bool IsSuppressionHit(void *buff)
+	{
+		switch (TestManager::GetInstance()->GetIPAHwType()) {
+		case IPA_HW_v7_0:
+		{
+			struct ipa3_hw_pkt_status_hw_v7_0 *status_v7_0 =
+				(struct ipa3_hw_pkt_status_hw_v7_0 *)buff;
+
+			if (status_v7_0->nat_exc_suppress)
+				return true;
+			break;
+		}
+		case IPA_HW_v6_0:
+		{
+			struct ipa3_hw_pkt_status_hw_v6_0 *status_v6_0 =
+				(struct ipa3_hw_pkt_status_hw_v6_0 *)buff;
+
+			if (status_v6_0->nat_exc_suppress)
+				return true;
+			break;
+		}
+		case IPA_HW_v5_5:
+		{
+			struct ipa3_hw_pkt_status_hw_v5_5 *status_v5_5 =
+				(struct ipa3_hw_pkt_status_hw_v5_5 *)buff;
+
+			if (status_v5_5->nat_exc_suppress)
+				return true;
+			break;
+		}
+		default:
+			LOG_MSG_ERROR("NAT Suppression is not supported in current IPA version \n");
+		}
+
+		return false;
+	}
+
 	virtual bool ReceivePacketsAndCompare(bool packetPassExpected)
 	{
 		printf("Entering %s, %s()\n", __FUNCTION__, __FILE__);
@@ -708,6 +777,29 @@ public:
 
 		printf("Leaving %s, %s()\n", __FUNCTION__, __FILE__);
 		return isSuccess;
+	}
+
+	inline bool VerifyStatusReceived(size_t SendSize, size_t RecvSize)
+	{
+		size_t stts_size = sizeof(struct ipa3_hw_pkt_status);
+		ipa_hw_type ipaHwType = TestManager::GetInstance()->GetIPAHwType();
+
+		if (ipaHwType >= IPA_HW_v7_0)
+		{
+			stts_size = sizeof(struct ipa3_hw_pkt_status_hw_v7_0);
+		}
+		else if (ipaHwType >= IPA_HW_v5_0)
+		{
+			stts_size = sizeof(struct ipa3_hw_pkt_status_hw_v5_0);
+		}
+
+		if ((RecvSize <= SendSize) ||
+		    ((RecvSize - SendSize) != stts_size)) {
+			LOG_MSG_ERROR("received buffer size does not match! sent:receive [%zu]:[%zu]\n", SendSize, RecvSize);
+			return false;
+		}
+
+		return true;
 	}
 
 protected:
@@ -1272,7 +1364,7 @@ public:
 				rule_hdl, result);
 			return false;
 		}
-
+		
 		if (m_rule_hdls.erase(rule_hdl) == 0)
 		{
 			printf("Leaving %s, %s(), failed erase IPv6CT rule handle %d from set\n", __FUNCTION__, __FILE__,
@@ -2162,7 +2254,6 @@ public:
 		printf("Entering %s, %s()\n", __FUNCTION__, __FILE__);
 
 		// Receive results		
-		struct ipa3_hw_pkt_status_hw_v5_5 *status = NULL;
 		Byte rxBuff1[0x400];
 		size_t receivedSize = m_consumer.ReceiveData(rxBuff1, 0x400);
 		printf("Received %zu bytes on %s.\n", receivedSize, m_consumer.m_fromChannelName.c_str());
@@ -2186,8 +2277,7 @@ public:
 			}
 		}
 
-		status = (struct ipa3_hw_pkt_status_hw_v5_5 *)rxBuff1;
-		if (!status->nat_exc_suppress)
+		if (!IsSuppressionHit(rxBuff1))
 		{
 			printf("NAT Suppression not hit!\n");
 			isSuccess = false;
@@ -2352,7 +2442,6 @@ public:
 		printf("Entering %s, %s()\n", __FUNCTION__, __FILE__);
 
 		// Receive results		
-		struct ipa3_hw_pkt_status_hw_v5_5 *status = NULL;
 		Byte rxBuff1[0x400];
 		size_t receivedSize = m_consumer.ReceiveData(rxBuff1, 0x400);
 		printf("Received %zu bytes on %s.\n", receivedSize, m_consumer.m_fromChannelName.c_str());
@@ -2376,8 +2465,7 @@ public:
 			}
 		}
 
-		status = (struct ipa3_hw_pkt_status_hw_v5_5 *)rxBuff1;
-		if (!status->nat_exc_suppress)
+		if (!IsSuppressionHit(rxBuff1))
 		{
 			printf("NAT Suppression not hit!\n");
 			isSuccess = false;
@@ -2505,6 +2593,139 @@ public:
 				printf("got data while expected packet to be blocked, failing\n");
 			}
 		}
+
+		natCacheResult = isNatCacheHit(m_sendSize, receivedSize, rxBuff1);
+		printf("IsNatCacheHit=%s\n",natCacheResult ? "TRUE" : "FALSE");
+
+		if ((natCacheResult ^ natCacheHitExpected) != 0)
+		{
+			printf("Nat cache result failure!\nAcutal result:%s\n\tExpected result:%s\n",
+				natCacheResult ? "TRUE" : "FALSE", natCacheHitExpected ? "TRUE" : "FALSE");
+			isSuccess = false;
+		}
+
+		char recievedBuffer[256] = {0};
+		char SentBuffer[256] = {0};
+		size_t j;
+
+		for (j = 0; j < m_sendSize; j++)
+		{
+			snprintf(&SentBuffer[3 * j], sizeof(SentBuffer)-(3 * j + 1), " %02X", m_sendBuffer[j]);
+		}
+
+		for (j = 0; j < receivedSize; j++)
+		{
+			snprintf(&recievedBuffer[3 * j], sizeof(recievedBuffer)-(3 * j + 1), " %02X", rxBuff1[j]);
+		}
+		printf("Expected Value1 (%zu)\n%s\n, Received Value1(%zu)\n%s\n",
+			m_sendSize, SentBuffer, receivedSize, recievedBuffer);
+
+		printf("Leaving %s, %s()\n", __FUNCTION__, __FILE__);
+		return isSuccess;
+	}
+
+	inline bool isNatCacheHit(size_t SendSize, size_t RecvSize, void *Buff) {
+		bool res;
+		switch (TestManager::GetInstance()->GetIPAHwType()) {
+			case IPA_HW_v7_0:
+				res = isNatCacheHitV7_0(SendSize, RecvSize, Buff);
+				break;
+			default:
+				res = false;
+				break;
+		}
+		if (res)
+			printf ("%s::NAT cache hit!! \n",__FUNCTION__);
+		else
+			printf ("%s::NAT cache miss!! \n",__FUNCTION__);
+
+		return res;
+	}
+
+	inline bool isNatCacheHitV7_0(size_t SendSize, size_t RecvSize, void *Buff)
+	{
+		struct ipa3_hw_pkt_status_hw_v7_0 *pStatus = (struct ipa3_hw_pkt_status_hw_v7_0 *)Buff;
+
+		if (VerifyStatusReceived(SendSize, RecvSize) == false) {
+			return false;
+		}
+
+		return ((bool)pStatus->nat_cache_hit);
+	}
+
+};
+
+/*---------------------------------------------------------------------------------------------*/
+/* Test023: IPAv7: IPv6CT send outbound packet + Cache validation  */
+/*---------------------------------------------------------------------------------------------*/
+class IpaIPV6CTBlockTest023 : public IpaIPv6CTBlockRuleV2TestFixture
+{
+public:
+
+	IpaIPV6CTBlockTest023()
+	{
+		m_name = "IpaIPV6CTBlockTest023";
+		m_description =
+			"IPv6CT block test 023 - IPAv7: IPv6CT passes successfully one packet in outbound direction\n"
+			"1. Generate and commit three routing tables.\n"
+			"   Each table contains a single \"bypass\" rule (all data goes to output pipe 0, 1 and 2 (accordingly))\n"
+			"2. Generate and commit one outbound filtering rule: Destination IP Exactly Match.\n"
+			"3. Add IPv6CT rule v2 for the packet\n";
+		Register(*this);
+	}
+
+	virtual bool Setup()
+	{
+		/* we want statuses on this test */
+		return IpaIPv6CTBlockRuleV2TestFixture::Setup(true, false);
+	}
+
+	virtual bool AddRoutingFilteringRules()
+	{
+		printf("Entering %s, %s()\n", __FUNCTION__, __FILE__);
+		bool result = IpaIPv6CTBlockRuleV2TestFixture::AddRoutingFilteringRules(IPA_PASS_TO_SRC_NAT,
+			m_outbound_dst_addr_msb, m_outbound_dst_addr_lsb);
+		printf("Leaving %s, %s()\n", __FUNCTION__, __FILE__);
+		return result;
+	}// AddRoutingFilteringRules()
+
+	virtual bool ModifyPackets()
+	{
+		printf("Entering %s, %s()\n", __FUNCTION__, __FILE__);
+		IpaIPv6CTBlockRuleV2TestFixture::ModifyPackets(m_outbound_dst_addr_lsb, m_outbound_dst_addr_msb, m_outbound_dst_port,
+			m_outbound_src_addr_lsb, m_outbound_src_addr_msb, m_outbound_src_port);
+		printf("Leaving %s, %s()\n", __FUNCTION__, __FILE__);
+		return true;
+	}// ModifyPackets()
+
+	virtual bool ReceivePacketsAndCompare()
+	{
+		printf("Entering %s, %s()\n", __FUNCTION__, __FILE__);
+		bool result = IpaIPv6CTBlockRuleV2TestFixture::ReceivePacketsAndCompareCache(true, false);
+		printf("Leaving %s, %s()\n", __FUNCTION__, __FILE__);
+		return result;
+	}
+
+};
+
+/*---------------------------------------------------------------------------------------------*/
+/* Test024: IPAv7: IPv6CT send inbound packet + Cache validation  */
+/*---------------------------------------------------------------------------------------------*/
+class IpaIPV6CTBlockTest024 : public IpaIPv6CTBlockRuleV2TestFixture
+{
+public:
+
+	IpaIPV6CTBlockTest024()
+	{
+		m_name = "IpaIPV6CTBlockTest024";
+		m_description =
+			"IPv6CT block test 024 - IPAv7 IPv6CT passes successfully one packet in inbound direction\n"
+			"1. Generate and commit three routing tables.\n"
+			"   Each table contains a single \"bypass\" rule (all data goes to output pipe 0, 1 and 2 (accordingly))\n"
+			"2. Generate and commit one inbound filtering rule: Destination IP Exactly Match.\n"
+			"3. Add IPv6CT rule v2 for the packet\n";
+		Register(*this);
+	}
 
 	virtual bool Setup()
 	{
@@ -3978,3 +4199,52 @@ static class IpaIPV6CTBlockTest021 IpaIPV6CTBlockTest021;
 // IPv6CT suppression test Inbound traffic with status
 static class IpaIPV6CTBlockTest022 IpaIPV6CTBlockTest022;
 
+/* IPAv7 Tests*/ 
+
+// IPAv7: IPv6CT outbound packet test
+static class IpaIPV6CTBlockTest023 IpaIPV6CTBlockTest023;
+
+// IPAv7: IPv6CT inbound packet test
+static class IpaIPV6CTBlockTest024 IpaIPV6CTBlockTest024;
+
+// IPAv7: IPv6CT block outbound packet on inbound filtering rule test
+static class IpaIPV6CTBlockTest025 IpaIPV6CTBlockTest025;
+
+// IPAv7: Pv6CT block inbound packet on outbound filtering rule test
+static class IpaIPV6CTBlockTest026 IpaIPV6CTBlockTest026;
+
+// IPAv7: IPv6CT send outbound packet with rule in expansion table
+static class IpaIPV6CTBlockTest027 IpaIPV6CTBlockTest027;
+
+// IPAv7: IPv6CT send inbound packet with rule in expansion table
+static class IpaIPV6CTBlockTest028 IpaIPV6CTBlockTest028;
+
+// IPAv7: IPv6CT send outbound packet with rule in expansion table while the rule in list head was deleted
+static class IpaIPV6CTBlockTest029 IpaIPV6CTBlockTest029;
+
+// IPAv7: IPv6CT send inbound packet with rule in expansion table while the rule in list head was deleted
+static class IpaIPV6CTBlockTest030 IpaIPV6CTBlockTest030;
+
+// IPAv7: IPv6CT send outbound packet with rule in expansion table while the rule in the middle of the list was deleted
+static class IpaIPV6CTBlockTest031 IpaIPV6CTBlockTest031;
+
+// IPAv7: IPv6CT send inbound packet with rule in expansion table while the rule in the middle of the list was deleted
+static class IpaIPV6CTBlockTest032 IpaIPV6CTBlockTest032;
+
+// IPAv7: IPv6CT suppression test Outbound traffic
+static class IpaIPV6CTBlockTest033 IpaIPV6CTBlockTest033;
+
+// IPAv7: IPv6CT suppression test Inbound traffic
+static class IpaIPV6CTBlockTest034 IpaIPV6CTBlockTest034;
+
+// IPAv7: IPv6CT suppression test Outbound traffic with status
+static class IpaIPV6CTBlockTest035 IpaIPV6CTBlockTest035;
+
+// IPAv7: IPv6CT suppression test Inbound traffic with status
+static class IpaIPV6CTBlockTest036 IpaIPV6CTBlockTest036;
+
+// IPAv7: IPv6CT outbound timestamp flush test
+static class IpaIPV6CTBlockTest037 IpaIPV6CTBlockTest037;
+
+// IPAv7: IPv6CT inbound timestamp flush test
+static class IpaIPV6CTBlockTest038 IpaIPV6CTBlockTest038;

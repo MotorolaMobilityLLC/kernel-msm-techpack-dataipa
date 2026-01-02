@@ -6745,12 +6745,20 @@ static const struct ipa_ep_configuration ipa3_ep_mapping
 			{ 23 , 14 , 5, 5, IPA_EE_AP, GSI_ESCAPE_BUF_ONLY, 0},
 			IPA_TX_INSTANCE_DL },
 
-	[IPA_7_1][IPA_CLIENT_TEST2_CONS] = { //IPA_CLIENT_APPS_WAN_LOW_LAT_DATA_CONS
+	[IPA_7_1][IPA_CLIENT_TEST2_CONS] = { //IPA_CLIENT_WLAN2_CONS
 			true,   IPA_v7_1_GROUP_DL,
 			false,
 			IPA_DPS_HPS_SEQ_TYPE_INVALID,
 			QMB_MASTER_SELECT_DDR,
-			{ 28 , 19 , 9, 9, IPA_EE_AP, GSI_SMART_PRE_FETCH, 7},
+			{ 25 , 16 , 17, 17, IPA_EE_AP, GSI_SMART_PRE_FETCH, 3},
+			IPA_TX_INSTANCE_DL },
+
+	[IPA_7_1][IPA_CLIENT_TEST3_CONS] = { //IPA_CLIENT_USB_CONS
+			true,   IPA_v7_1_GROUP_DL,
+			false,
+			IPA_DPS_HPS_SEQ_TYPE_INVALID,
+			QMB_MASTER_SELECT_DDR,
+			{ 24 , 15 , 17, 17, IPA_EE_AP, GSI_SMART_PRE_FETCH, 7},
 			IPA_TX_INSTANCE_DL },
 
 	// [IPA_7_1][IPA_CLIENT_TEST3_CONS] = {
@@ -6761,12 +6769,20 @@ static const struct ipa_ep_configuration ipa3_ep_mapping
 	// 		{ 30 , 21 , 9, 9, IPA_EE_AP, GSI_ESCAPE_BUF_ONLY, 0},
 	// 		IPA_TX_INSTANCE_UL },
 
-	[IPA_7_1][IPA_CLIENT_TEST4_CONS] = {
+	// [IPA_7_1][IPA_CLIENT_TEST4_CONS] = {
+	// 		true,   IPA_v7_1_GROUP_DL,
+	// 		false,
+	// 		IPA_DPS_HPS_SEQ_TYPE_INVALID,
+	// 		QMB_MASTER_SELECT_DDR,
+	// 		{ 21 , 12 , 17, 17, IPA_EE_AP, GSI_SMART_PRE_FETCH, 7},
+	// 		IPA_TX_INSTANCE_DL },
+
+	[IPA_7_1][IPA_CLIENT_TEST4_CONS] = { //IPA_CLIENT_USB_DPL_CONS
 			true,   IPA_v7_1_GROUP_DL,
 			false,
 			IPA_DPS_HPS_SEQ_TYPE_INVALID,
 			QMB_MASTER_SELECT_DDR,
-			{ 21 , 12 , 17, 17, IPA_EE_AP, GSI_SMART_PRE_FETCH, 7},
+			{ 22 , 13 , 5, 5, IPA_EE_AP, GSI_ESCAPE_BUF_ONLY, 0},
 			IPA_TX_INSTANCE_DL },
 };
 
@@ -7995,7 +8011,7 @@ static struct ipa3_mem_partition ipa_7_1_mem_part = {
 	.modem_ofst = 0x2E78,
 	.modem_size = 0xd48,
 	.nat_tbl_ofst = 0x3BC0,
-	.nat_tbl_size = 0x0,
+	.nat_tbl_size = 0x0,  //mike
 	.ct_tbl_ofst = 0x44c0, // chirag: need to confirm
 	.ct_tbl_size = 0x0, // chirag: need to confirm
 	.apps_v4_flt_hash_ofst = 0x2718,

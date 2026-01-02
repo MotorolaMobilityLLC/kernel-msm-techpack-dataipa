@@ -541,7 +541,8 @@ int ipa_ipv6ct_add_tbl(uint16_t number_of_entries, enum ipa3_nat_mem_in nmi, uin
 	if (ct_cache_ptr->table_cnt >= IPA_IPV6CT_MAX_TBLS)
 	{
 		IPAERR("Can't add addition IPv6 connection tracking table. Maximum %d tables allowed\n", IPA_IPV6CT_MAX_TBLS);
-		return -EINVAL;
+		ret = -EINVAL;
+		goto unlock;
 	}
 
 	if (!ct_cache_ptr->ipa_desc)
@@ -643,7 +644,8 @@ int ipa_ipv6ct_del_tbl(uint32_t table_handle)
 	if (ct_cache_ptr->ipa_desc->ver < IPA_HW_v4_0)
 	{
 		IPAERR("IPv6 connection tracking isn't supported for IPA version %d\n", ct_cache_ptr->ipa_desc->ver);
-		return -EINVAL;
+		ret = -EINVAL;
+		goto unlock;
 	}
 
 	if (!ct_table->mem_desc.valid)
@@ -805,6 +807,10 @@ int ipa_ipv6ct_add_rule(uint32_t table_handle, const ipa_ipv6ct_rule* user_rule,
 
 	IPADBG("Passed Table handle: 0x%x\n", table_handle);
 
+	ct_cache_ptr = &ipv6_ct_cache[nmi];
+
+	ct_table = &ct_cache_ptr->ip6_tbl[table_handle - 1];
+
     if (ct_cache_ptr->ipa_desc->ver >= IPA_HW_v7_0) {
         ipa_ipv6ct_rule_v2 clnt_rule_v2;
 
@@ -813,13 +819,13 @@ int ipa_ipv6ct_add_rule(uint32_t table_handle, const ipa_ipv6ct_rule* user_rule,
         ret = copy_from_ipa_ipv6ct_rule_v1_to_v2(user_rule, &clnt_rule_v2);
         if (ret) {
             IPAERR("unable to copy from ipa_ipv6ct_rule_v1 to ipa_ipv6ct_rule_v2\n");
-            goto unlock; //chirag: why was it going to bail?
+            goto bail;
         }
 
         ret = ipa_ipv6ct_add_rule_v2(table_handle, &clnt_rule_v2, rule_handle);
         if ( ret != 0 ) {
             IPAERR("ipa_ipv6ct_add_rule_v2() fail\n");
-		    goto unlock; //chirag: why was it going to bail?
+		    goto bail;
         }
 
         return 0;
@@ -844,10 +850,6 @@ int ipa_ipv6ct_add_rule(uint32_t table_handle, const ipa_ipv6ct_rule* user_rule,
 		return -EINVAL;
 	}
 	IPADBG("Passed Table handle: 0x%x\n", table_handle);
-
-	ct_cache_ptr = &ipv6_ct_cache[nmi];
-
-	ct_table = &ct_cache_ptr->ip6_tbl[table_handle - 1];
 
 	if (ct_cache_ptr->ipa_desc->ver < IPA_HW_v4_0)
 	{
@@ -1027,7 +1029,7 @@ int ipa_ipv6ct_del_rule(uint32_t table_handle, uint32_t rule_handle)
 	enum ipa3_nat_mem_in            nmi;
 	ipa_table_iterator table_iterator;
 	ipa_ipv6ct_hw_entry* entry;
-	uint32_t cmd_sz = sizeof(struct ipa_ioc_nat_dma_cmd) +
+	const uint32_t cmd_sz = sizeof(struct ipa_ioc_nat_dma_cmd) +
 		(IPA_MAX_DMA_ENTRIES_FOR_DEL * sizeof(struct ipa_ioc_nat_dma_one));
 	char cmd_buf[cmd_sz];
 	struct ipa_ioc_nat_dma_cmd* cmd;
@@ -1117,7 +1119,7 @@ int ipa_ipv6ct_del_rule(uint32_t table_handle, uint32_t rule_handle)
 		goto unlock;
 	}
 
-	if (!ipa_table_iterator_is_head_with_tail(&table_iterator))
+	if (!ipa_table_itr_valid_check(&table_iterator))
 	{
 		/* The entry can be deleted */
 		uint8_t is_prev_empty = (table_iterator.prev_entry != NULL &&
@@ -2007,17 +2009,11 @@ static int ipa_ipv6ct_post_dma_cmd(
 
 void ipa_ipv6ct_dump_table(uint32_t table_handle)
 {
-	struct ipa_ct_ip6_table_cache* ct_table;
-	struct ipa_ct_cache*        ct_cache_ptr;
+	struct ipa_ct_ip6_table_cache* ct_table = NULL;
+	struct ipa_ct_cache*        ct_cache_ptr = NULL;
 	enum ipa3_nat_mem_in nmi;
 
 	CT_BREAK_TBL_HDL(table_handle, nmi, table_handle);
-
-	if (ct_cache_ptr->ipa_desc->ver < IPA_HW_v4_0)
-	{
-		IPAERR("IPv6 connection tracking isn't supported for IPA version %d\n", ct_cache_ptr->ipa_desc->ver);
-		return;
-	}
 
 	if (table_handle == IPA_TABLE_INVALID_ENTRY || table_handle > IPA_IPV6CT_MAX_TBLS)
 	{
@@ -2032,6 +2028,12 @@ void ipa_ipv6ct_dump_table(uint32_t table_handle)
 	}
 
 	ct_cache_ptr = &ipv6_ct_cache[nmi];
+
+	if (ct_cache_ptr->ipa_desc->ver < IPA_HW_v4_0)
+	{
+		IPAERR("IPv6 connection tracking isn't supported for IPA version %d\n", ct_cache_ptr->ipa_desc->ver);
+		goto unlock;
+	}
 
 	ct_table = &ct_cache_ptr->ip6_tbl[table_handle - 1];
 

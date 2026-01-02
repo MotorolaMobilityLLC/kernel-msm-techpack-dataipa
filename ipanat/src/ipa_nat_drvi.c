@@ -82,7 +82,7 @@ extern pthread_mutex_t nat_mutex;
 
 static ipa_nat_pdn_entry pdns[IPA_MAX_PDN_NUM];
 static int num_pdns = 0;
-static int Hash_token = 69;
+
 /*
  * ----------------------------------------------------------------------------
  * Private helpers for manipulating regular tables
@@ -744,6 +744,10 @@ static void index_table_entry_set_prev_index(
 		IPAERR("Base table entry %u can't has prev entry %u, but only %u",
 			   entry_index, prev_index, IPA_TABLE_INVALID_ENTRY);
 	}
+	else
+	{
+		IPAERR("Invalid entry index");
+	}
 
 	IPADBG("Out\n");
 }
@@ -1167,7 +1171,7 @@ static int ipa_nati_create_table(
 		IPA_IOC_DEL_NAT_TABLE,
 		true);  /* true here means do consider using sram */
 
-	ret = ipa_mem_descriptor_allocate_memory(
+	ret = ipa_mem_desc_alloc_memory(
 		&nat_table->mem_desc,
 		nat_cache_ptr->ipa_desc->fd);
 
@@ -1357,7 +1361,7 @@ static void ipa_nati_copy_second_index_entry_to_head(
 	ipa_table_iterator* index_table_iterator,
 	struct ipa_ioc_nat_dma_cmd* cmd)
 {
-	uint16_t index;
+	uint16_t idx;
 	struct ipa_nat_rule* table;
 	struct ipa_nat_indx_tbl_rule* index_table_rule =
 		(struct ipa_nat_indx_tbl_rule*)index_table_iterator->next_entry;
@@ -1379,14 +1383,14 @@ static void ipa_nati_copy_second_index_entry_to_head(
 
 	/* Change the indx_tbl_entry field in the related table rule */
 	if (index_table_rule->tbl_entry < nat_table->table.table_entries) {
-		index = index_table_rule->tbl_entry;
+		idx = index_table_rule->tbl_entry;
 		table = (struct ipa_nat_rule*)nat_table->table.table_addr;
 	} else {
-		index = index_table_rule->tbl_entry - nat_table->table.table_entries;
+		idx = index_table_rule->tbl_entry - nat_table->table.table_entries;
 		table = (struct ipa_nat_rule*)nat_table->table.expn_table_addr;
 	}
 
-	table[index].indx_tbl_entry = index_table_iterator->curr_index;
+	table[idx].indx_tbl_entry = index_table_iterator->curr_index;
 
 	IPADBG("Out\n");
 }
@@ -1632,7 +1636,7 @@ int ipa_nati_get_pdn_index(
 {
 	int i = 0;
 
-	for(i = 0; i < (IPA_MAX_PDN_NUM - 1); i++) {
+	for(i = 0; i < IPA_MAX_PDN_NUM; i++) {
 		if(pdns[i].public_ip == public_ip) {
 			IPADBG("ip 0x%X matches PDN index %d\n", public_ip, i);
 			*pdn_index = i;
@@ -1657,12 +1661,12 @@ int ipa_nati_alloc_pdn(
 
 	memset(&zero_test, 0, sizeof(zero_test));
 
-	if(num_pdns >= (IPA_MAX_PDN_NUM - 1)) {
+	if(num_pdns >= IPA_MAX_PDN_NUM) {
 		IPAERR("exceeded max num of PDNs, num_pdns %d\n", num_pdns);
 		return -EIO;
 	}
 
-	for(i = 0; i < (IPA_MAX_PDN_NUM - 1); i++) {
+	for(i = 0; i < IPA_MAX_PDN_NUM; i++) {
 		if(pdns[i].public_ip == pdn_info->public_ip)
 		{
 			IPADBG("found the same pdn in index %d\n", i);
@@ -1679,19 +1683,38 @@ int ipa_nati_alloc_pdn(
 
 		if(!memcmp((pdns + i), &zero_test, sizeof(ipa_nat_pdn_entry)))
 		{
-			IPADBG("found an empty pdn in index %d\n", i);
+			/* Reserving 0 for STA */
+			if(pdn_info->is_sta == true)
+			{
+				if (i != 0)
+				{
+					continue;
+				}
+			}
+			else
+			{
+				if (i == 0)
+				{
+					continue;
+				}
+			}
+			IPADBG("found an empty pdn in index %d PDN IP: %x is_sta: %d\n", i, pdn_info->public_ip, pdn_info->is_sta);
 			break;
 		}
 	}
 
-	if(i >= (IPA_MAX_PDN_NUM - 1))
+	if(i >= IPA_MAX_PDN_NUM)
 	{
 		IPAERR("couldn't find an empty entry while num is %d\n",
 			   num_pdns);
 		return -EIO;
 	}
 
-	pdn_data.pdn_index    = i;
+	if(pdn_info->is_sta == true)
+		pdn_data.pdn_index    = 0;
+	else
+		pdn_data.pdn_index    = i;
+
 	pdn_data.public_ip    = pdn_info->public_ip;
 	pdn_data.src_metadata = pdn_info->src_metadata;
 	pdn_data.dst_metadata = pdn_info->dst_metadata;
@@ -1700,7 +1723,10 @@ int ipa_nati_alloc_pdn(
 	if(!ret)
 	{
 		num_pdns++;
-		*pdn_index = i;
+		if(pdn_info->is_sta == true)
+			*pdn_index = 0;
+		else
+			*pdn_index = i;
 		IPADBG("modify num_pdns (%d)\n", num_pdns);
 	}
 
@@ -1729,7 +1755,7 @@ int ipa_nati_dealloc_pdn(
 
 	memset(&zero_test, 0, sizeof(zero_test));
 
-	if(!memcmp((pdns + pdn_index), &zero_test, sizeof(ipa_nat_pdn_entry)))
+	if(!memcmp((pdns + pdn_index), &zero_test, sizeof(pdns[pdn_index])))
 	{
 		IPAERR("pdn entry is a zero entry\n");
 		return -EIO;
@@ -1846,6 +1872,7 @@ int ipa_NATI_add_ipv4_tbl(
 	struct ipa_nat_cache*           nat_cache_ptr;
 	struct ipa_nat_ip4_table_cache* nat_table;
 	int ret = 0;
+	uint32_t _nmi;
 
 	IPADBG("In\n");
 
@@ -1929,7 +1956,8 @@ int ipa_NATI_add_ipv4_tbl(
 	/*
 	 * Return table handle
 	 */
-	*tbl_hdl = MAKE_TBL_HDL(nat_cache_ptr->table_cnt, nmi);
+	_nmi = nmi;
+	*tbl_hdl = MAKE_TBL_HDL(nat_cache_ptr->table_cnt, _nmi);
 
 	IPADBG("tbl_hdl value(0x%08X) num_pdns (%d)\n", *tbl_hdl, num_pdns);
 
@@ -2177,7 +2205,7 @@ int ipa_NATI_add_ipv4_rule(
 	const ipa_nat_ipv4_rule* clnt_rule,
 	uint32_t*                rule_hdl)
 {
-	uint32_t cmd_sz =
+	const uint32_t cmd_sz =
 		sizeof(struct ipa_ioc_nat_dma_cmd) +
 		(MAX_DMA_ENTRIES_FOR_ADD * sizeof(struct ipa_ioc_nat_dma_one));
 	char cmd_buf[cmd_sz];
@@ -2188,6 +2216,7 @@ int ipa_NATI_add_ipv4_rule(
 	struct ipa_nat_cache*           nat_cache_ptr;
 	struct ipa_nat_ip4_table_cache* nat_table;
 	struct ipa_nat_rule*            rule;
+	static int Hash_token = 69;
 
 	uint16_t new_entry_index;
 	uint16_t new_index_tbl_entry_index;
@@ -2215,13 +2244,13 @@ int ipa_NATI_add_ipv4_rule(
     if ( ! IPA_VALID_NAT_MEM_IN(nmi) ) {
         IPAERR("Bad cache type argument passed\n");
         ret = -EINVAL;
-        goto done; //chirag: why bail?
+        goto bail;
     }
 
     IPADBG("nmi(%s)\n", ipa3_nat_mem_in_as_str(nmi));
-
+	
 	nat_cache_ptr = &ipv4_nat_cache[nmi];
-
+	
 	if (nat_cache_ptr->ipa_desc->ver >= IPA_HW_v7_0) {
         ipa_nat_ipv4_rule_v2 clnt_rule_v2;
 
@@ -2230,13 +2259,13 @@ int ipa_NATI_add_ipv4_rule(
         ret = copy_from_ipa_nat_ipv4_rule_v1_to_v2(clnt_rule, &clnt_rule_v2);
         if (ret) {
             IPAERR("unable to copy from ipa_nat_ipv4_rule_v1 to ipa_nat_ipv4_rule_v2\n");
-            goto done; //chirag: why was this bail when nat_table is uninitialized
+            goto bail;
         }
 
         ret = ipa_NATI_add_ipv4_rule_v2(tbl_hdl, &clnt_rule_v2, rule_hdl);
         if ( ret != 0 ) {
             IPAERR("ipa_NATI_add_ipv4_rule_v2() fail\n");
-		    goto done; //chirag: why was this bail when nat_table is uninitialized
+		    goto bail;
         }
 
         goto done;
@@ -2462,7 +2491,7 @@ int ipa_NATI_add_ipv4_rule_v2(
 
 	*rule_hdl = 0;
 
-	IPADBG("tbl_hdl(0x%08X)\n", tbl_hdl);
+	IPAERR("tbl_hdl(0x%08X)\n", tbl_hdl);
 
 	BREAK_TBL_HDL(tbl_hdl, nmi, tbl_hdl);
 
@@ -2472,7 +2501,7 @@ int ipa_NATI_add_ipv4_rule_v2(
 		goto done;
 	}
 
-	IPADBG("tbl_hdl(0x%08X) nmi(%s) %s\n",
+	IPAERR("tbl_hdl(0x%08X) nmi(%s) %s\n",
 		   tbl_hdl,
 		   ipa3_nat_mem_in_as_str(nmi),
 		   prep_nat_ipv4_rule_4print_v2(clnt_rule, buf, sizeof(buf)));
@@ -2626,10 +2655,10 @@ int ipa_NATI_add_ipv4_rule_v2(
 	rule->enable      = clnt_rule->enable;
 	rule->time_stamp  = clnt_rule->time_stamp;
 
-	IPADBG("new entry:%d, new index entry: %d\n",
+	IPAERR("new entry:%d, new index entry: %d\n",
 		   new_entry_index, new_index_tbl_entry_index);
 
-	IPADBG("rule_hdl(0x%08X) -> %s\n",
+	IPAERR("rule_hdl(0x%08X) -> %s\n",
 		   new_entry_handle,
 		   prep_nat_rule_4print_v2(rule, buf, sizeof(buf)));
 
@@ -2640,7 +2669,7 @@ int ipa_NATI_add_ipv4_rule_v2(
 		goto bail;
 	}
 
-	IPADBG("rule_hdl(0x%08X) -> %s\n",
+	IPAERR("rule_hdl(0x%08X) -> %s\n",
 		   new_entry_handle,
 		   prep_nat_rule_4print_v2(rule, buf, sizeof(buf)));
 
@@ -2977,7 +3006,7 @@ int ipa_NATI_del_ipv4_rule(
 		&index_table_iterator,
 		false);
 
-	if (ipa_table_iterator_is_head_with_tail(&index_table_iterator)) {
+	if (ipa_table_itr_valid_check(&index_table_iterator)) {
 
 		ipa_nati_copy_second_index_entry_to_head(
 			nat_table, &index_table_iterator, cmd);
@@ -3008,7 +3037,7 @@ int ipa_NATI_del_ipv4_rule(
 		goto unlock;
 	}
 
-	if (! ipa_table_iterator_is_head_with_tail(&table_iterator)) {
+	if (! ipa_table_itr_valid_check(&table_iterator)) {
 		/* The entry can be deleted */
 		uint8_t is_prev_empty =
 			(table_iterator.prev_entry != NULL &&

@@ -38,6 +38,7 @@
 #include <cstdint> //needed for uint8_t
 
 #define DFLT_NAT_MEM_TYPE "HYBRID"
+#define DDR_NAT_MEM_TYPE "DDR"
 
 using namespace std;
 

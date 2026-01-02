@@ -2725,7 +2725,7 @@ struct ipa_ioc_table_write_one {
 struct ipa_ioc_table_write_cmd {
 	uint8_t entries;
 	uint8_t mem_type;
-	struct ipa_ioc_table_write_one dma[0];
+	struct ipa_ioc_table_write_one dma[];
 };
 
 /**
