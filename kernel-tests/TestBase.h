@@ -35,6 +35,7 @@
 
 #include <string>
 #include <vector>
+#include <cstdint> //needed for uint8_t
 
 #define DFLT_NAT_MEM_TYPE "HYBRID"
 
