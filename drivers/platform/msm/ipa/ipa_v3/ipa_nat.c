@@ -1408,6 +1408,7 @@ static int ipa3_nat_send_init_cmd(struct ipahal_imm_cmd_ip_v4_nat_init *cmd,
 	int i, num_cmd = 0, result;
 	struct ipahal_reg_valmask valmask;
 	struct ipahal_imm_cmd_register_write reg_write_coal_close;
+	uint32_t cache_flush_done = 0;
 
 	IPADBG("\n");
 
@@ -1503,6 +1504,23 @@ static int ipa3_nat_send_init_cmd(struct ipahal_imm_cmd_ip_v4_nat_init *cmd,
 		goto destroy_imm_cmd;
 	}
 
+	/* Poll IPA_NAT_AND_CONNECTION_TRACKING_CACHE_STATUS, bit 0 */
+	if (ipa3_ctx->ipa_hw_type >= IPA_HW_v7_0 && cmd->table_init.size_base_table > 0) {
+		uint8_t count = 0;
+		do {
+			usleep_range(50, 100);
+			cache_flush_done = ipahal_read_reg(IPA_NAT_AND_CONNECTION_TRACKING_CACHE_STATUS);
+			IPADBG("Cache flush yet to be completed, cache_flush_done: %d, count: %d\n", cache_flush_done, count);
+			count++;
+		} while ((count < 20) && (IPA_NAT_CACHE_FLUSH_DONE(cache_flush_done) == false));
+
+		if (count > 20) {
+			IPAERR("Fail to read IPA_NAT_AND_CONNECTION_TRACKING_CACHE_STATUS \n");
+			result = -ENOMEM;
+			goto destroy_imm_cmd;
+		}
+	}
+
 	IPADBG("return\n");
 
 destroy_imm_cmd:
@@ -1520,6 +1538,7 @@ static int ipa3_ipv6ct_send_init_cmd(struct ipahal_imm_cmd_ip_v6_ct_init *cmd)
 	int i, num_cmd = 0, result;
 	struct ipahal_reg_valmask valmask;
 	struct ipahal_imm_cmd_register_write reg_write_coal_close;
+	uint32_t cache_flush_done = 0;
 
 	IPADBG("\n");
 
@@ -1588,6 +1607,23 @@ static int ipa3_ipv6ct_send_init_cmd(struct ipahal_imm_cmd_ip_v6_ct_init *cmd)
 	if (result) {
 		IPAERR("Fail to send IPv6CT init immediate command\n");
 		goto destroy_imm_cmd;
+	}
+
+	/* Poll IPA_NAT_AND_CONNECTION_TRACKING_CACHE_STATUS, bit 0 */
+	if (ipa3_ctx->ipa_hw_type >= IPA_HW_v7_0 && cmd->table_init.size_base_table > 0) {
+		uint8_t count = 0;
+		do {
+			usleep_range(50, 100);
+			cache_flush_done = ipahal_read_reg(IPA_NAT_AND_CONNECTION_TRACKING_CACHE_STATUS);
+			IPADBG("Cache flush yet to be completed,cache_flush_done: %d, count: %d\n", cache_flush_done, count);
+			count++;
+		} while ((count < 20) && (IPA_NAT_CACHE_FLUSH_DONE(cache_flush_done) == false));
+
+		if (count > 20) {
+			IPAERR("Fail to read IPA_NAT_AND_CONNECTION_TRACKING_CACHE_STATUS \n");
+			result = -ENOMEM;
+			goto destroy_imm_cmd;
+		}
 	}
 
 	IPADBG("return\n");
