@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 /*
  * Copyright (c) 2012-2021, The Linux Foundation. All rights reserved.
- * Copyright (c) Qualcomm Technologies, Inc. and/or its subsidiaries.
+ * Copyright (c) 2022-2025 Qualcomm Innovation Center, Inc. All rights reserved.
  */
 
 #include <net/ip.h>
@@ -7995,7 +7995,9 @@ static struct ipa3_mem_partition ipa_7_1_mem_part = {
 	.modem_ofst = 0x2E78,
 	.modem_size = 0xd48,
 	.nat_tbl_ofst = 0x3BC0,
-	.nat_tbl_size = 0x900,
+	.nat_tbl_size = 0x0,
+	.ct_tbl_ofst = 0x44c0, // chirag: need to confirm
+	.ct_tbl_size = 0x0, // chirag: need to confirm
 	.apps_v4_flt_hash_ofst = 0x2718,
 	.apps_v4_flt_hash_size = 0x0,
 	.apps_v4_flt_nhash_ofst = 0x2718,

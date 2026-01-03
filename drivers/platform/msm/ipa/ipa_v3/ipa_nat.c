@@ -32,14 +32,15 @@
 #define IPA_NAT_PHYS_MEM_OFFSET IPA_MEM_PART(nat_tbl_ofst)
 #define IPA_NAT_PHYS_MEM_SIZE  IPA_RAM_NAT_SIZE
 
-#define IPA_IPV6CT_PHYS_MEM_OFFSET  0
+#define IPA_IPV6CT_PHYS_MEM_OFFSET  IPA_MEM_PART(ct_tbl_ofst)
 #define IPA_IPV6CT_PHYS_MEM_SIZE  IPA_RAM_IPV6CT_SIZE
 
 #define IPA_NAT_IPV6CT_TEMP_MEM_SIZE 128
 
-#define IPA_NAT_MAX_NUM_OF_INIT_CMD_DESC 4
-#define IPA_IPV6CT_MAX_NUM_OF_INIT_CMD_DESC 3
+#define IPA_NAT_MAX_NUM_OF_INIT_CMD_DESC 5
+#define IPA_IPV6CT_MAX_NUM_OF_INIT_CMD_DESC 4
 #define IPA_MAX_NUM_OF_TABLE_DMA_CMD_DESC 5
+#define IPA_MAX_NUM_OF_TABLE_WRITE_CMD_DESC IPA_MAX_NUM_OF_TABLE_DMA_CMD_DESC
 
 /*
  * The base table max entries is limited by index into table 13 bits number.
@@ -51,6 +52,21 @@
 #define IPA_VALID_TBL_INDEX(ti) \
 	((ti) == 0)
 
+#define IPA_NAT_AND_CT_CACHE_FLUSH_DONE_MASK (0x1)
+#define IPA_NAT_CACHE_FLUSH_DONE(x) \
+	((x & IPA_NAT_AND_CT_CACHE_FLUSH_DONE_MASK) == IPA_NAT_AND_CT_CACHE_FLUSH_DONE_MASK)
+
+#define IPA_NAT_AND_CT_CACHE_TS_DB_FLUSH_DONE_MASK (0x2)
+#define IPA_NAT_CACHE_TS_DB_FLUSH_DONE(x) \
+	((x & IPA_NAT_AND_CT_CACHE_TS_DB_FLUSH_DONE_MASK) == IPA_NAT_AND_CT_CACHE_TS_DB_FLUSH_DONE_MASK)
+
+enum ipa_nat_ipv6ct_table_type_v7_0
+{
+	IPA_NAT_BASE_TBL_v7_0 = 0,
+	IPA_NAT_INDX_TBL_v7_0 = 1,
+	IPA_IPV6CT_BASE_TBL_v7_0 = 2,
+};
+
 enum ipa_nat_ipv6ct_table_type {
 	IPA_NAT_BASE_TBL = 0,
 	IPA_NAT_EXPN_TBL = 1,
@@ -61,6 +77,7 @@ enum ipa_nat_ipv6ct_table_type {
 };
 
 static bool sram_compatible;
+static bool ct_sram_compatible;
 
 static vm_fault_t ipa3_nat_ipv6ct_vma_fault_remap(struct vm_fault *vmf)
 {
@@ -134,6 +151,8 @@ static int ipa3_nat_ipv6ct_mmap(
 	struct ipa_smmu_cb_ctx *cb = ipa3_get_smmu_ctx(IPA_SMMU_CB_AP);
 	struct ipa3_nat_mem          *nm_ptr;
 	struct ipa3_nat_mem_loc_data *mld_ptr;
+	struct ipa3_ipv6ct_mem       *ctm_ptr;
+	struct ipa3_ct_mem_loc_data  *ct_mld_ptr;
 	enum ipa3_nat_mem_in          nmi;
 
 	int result = 0;
@@ -238,6 +257,8 @@ static int ipa3_nat_ipv6ct_mmap(
 			result = vm_iomap_memory(
 				vma, mld_ptr->phys_addr, dev->phys_mem_size);
 
+			IPADBG("NAT phys_addr : %lu", mld_ptr->phys_addr);
+
 			if (result) {
 				IPAERR("vm_iomap_memory failed. Err:%d\n",
 					   result);
@@ -251,7 +272,18 @@ static int ipa3_nat_ipv6ct_mmap(
 
 	} else { /* dev->is_ipv6ct_mem */
 
-		if (!dev->vaddr) {
+		ctm_ptr = (struct ipa3_ipv6ct_mem *) dev;
+		nmi     = ctm_ptr->last_alloc_loc;
+
+		if (!IPA_VALID_NAT_MEM_IN(nmi)) {
+			IPAERR_RL("Bad ipa3_nat_mem_in type\n");
+			result = -EPERM;
+			goto unlock;
+		}
+
+		ct_mld_ptr = &ctm_ptr->mem_loc[nmi];
+
+		if (!ct_mld_ptr->vaddr) {
 			IPAERR_RL(
 			 "Attempt to mmap %s before the memory allocation\n",
 			 dev->name);
@@ -259,38 +291,75 @@ static int ipa3_nat_ipv6ct_mmap(
 			goto unlock;
 		}
 
-		if (dev->is_mapped) {
+		if (ct_mld_ptr->is_mapped) {
 			IPAERR("%s already mapped, only 1 mapping supported\n",
 				   dev->name);
 			result = -EINVAL;
 			goto unlock;
 		}
 
-		dev->base_address = NULL;
-
-		IPADBG("Mapping V6 CT: %s\n",
-			   ipa3_nat_mem_in_as_str(IPA_NAT_MEM_IN_DDR));
-
-		IPADBG("map sz=0x%zx -> vma size=0x%08lx\n",
-			   dev->table_alloc_size,
-			   vsize);
-
-		result =
-			dma_mmap_coherent(
-				ipa3_ctx->pdev,
-				vma,
-				dev->vaddr,
-				dev->dma_handle,
-				dev->table_alloc_size);
-
-		if (result) {
-			IPAERR("dma_mmap_coherent failed. Err:%d\n", result);
-			goto unlock;
+		if (nmi == IPA_NAT_MEM_IN_SRAM) {
+			if (dev->phys_mem_size == 0 ||
+				dev->phys_mem_size > vsize) {
+				IPAERR_RL(
+				 "%s err vsize(0x%lX) phys_mem_size(0x%X)\n",
+				 dev->name, vsize, dev->phys_mem_size);
+				result = -EINVAL;
+				goto unlock;
+			}
 		}
 
-		dev->base_address = dev->vaddr;
+		ct_mld_ptr->base_address = NULL;
 
-		dev->is_mapped = true;
+		IPADBG("Mapping V6 CT: %s\n",
+			   ipa3_nat_mem_in_as_str(nmi));
+
+		if (nmi == IPA_NAT_MEM_IN_DDR) {
+
+			IPADBG("map sz=0x%zx -> vma size=0x%08lx\n",
+				   ct_mld_ptr->table_alloc_size,
+				   vsize);
+
+			result =
+				dma_mmap_coherent(
+					ipa3_ctx->pdev,
+					vma,
+					ct_mld_ptr->vaddr,
+					ct_mld_ptr->dma_handle,
+					ct_mld_ptr->table_alloc_size);
+
+			if (result) {
+				IPAERR(
+				 "dma_mmap_coherent failed. Err:%d\n",
+				 result);
+				goto unlock;
+			}
+
+			ct_mld_ptr->base_address = ct_mld_ptr->vaddr;
+
+		} else { /* nmi == IPA_NAT_MEM_IN_SRAM */
+
+			IPADBG("map phys_mem_size(0x%08X) -> vma sz(0x%08lX)\n",
+				   dev->phys_mem_size, vsize);
+
+			vma->vm_page_prot = pgprot_noncached(vma->vm_page_prot);
+
+			IPADBG("CT phys_addr : %lu", ct_mld_ptr->phys_addr);
+
+			result = vm_iomap_memory(
+				vma, ct_mld_ptr->phys_addr, dev->phys_mem_size);
+
+			if (result) {
+				IPAERR("vm_iomap_memory failed. Err:%d\n",
+					   result);
+				goto unlock;
+			}
+
+			ct_mld_ptr->base_address = ct_mld_ptr->vaddr;
+		}
+
+		ct_mld_ptr->is_mapped = true;
+
 	}
 
 	vma->vm_ops = &ipa3_nat_ipv6ct_remap_vm_ops;
@@ -512,6 +581,13 @@ int ipa3_nat_ipv6ct_init_devices(void)
 		goto fail_init_ipv6ct_dev;
 	}
 
+	if (ipa3_ctx->ipa_hw_type >= IPA_HW_v7_0) {
+		/* Write to IPA_NAT_AND_CONN_TRACK_CFG register */
+		ipahal_write_reg_mask(IPA_NAT_AND_CONN_TRACK_CFG, 0x1, 0x3);
+		usleep_range(1000, 2000);
+		IPAERR("IPA_NAT_AND_CONN_TRACK_CFG = %X\n", ipahal_read_reg(IPA_NAT_AND_CONN_TRACK_CFG));
+	}
+
 	return 0;
 
 fail_init_ipv6ct_dev:
@@ -548,6 +624,9 @@ static int ipa3_nat_ipv6ct_allocate_mem(
 
 	struct ipa3_nat_mem *nm_ptr;
 	struct ipa3_nat_mem_loc_data *mld_ptr;
+	struct ipa3_ipv6ct_mem *ctm_ptr;
+	struct ipa3_ct_mem_loc_data *ct_mld_ptr;
+
 	uintptr_t tmp_ptr;
 
 	int    result = 0;
@@ -618,6 +697,8 @@ static int ipa3_nat_ipv6ct_allocate_mem(
 					0) +
 				IPA_NAT_PHYS_MEM_OFFSET;
 
+			IPADBG("NAT phys_addr : %lu", mld_ptr->phys_addr);
+
 			mld_ptr->io_vaddr = ioremap(
 				mld_ptr->phys_addr, IPA_NAT_PHYS_MEM_SIZE);
 
@@ -672,23 +753,87 @@ static int ipa3_nat_ipv6ct_allocate_mem(
 	} else {
 		if (nat_type == IPAHAL_NAT_IPV6CT) {
 
-			IPADBG("V6 CT with size 0x%08lX will reside in: %s\n",
-				   table_alloc->size,
-				   ipa3_nat_mem_in_as_str(IPA_NAT_MEM_IN_DDR));
+			ctm_ptr = (struct ipa3_ipv6ct_mem *) dev;
 
-			dev->table_alloc_size = table_alloc->size;
+			if (ct_sram_compatible && table_alloc->size <= IPA_IPV6CT_PHYS_MEM_SIZE) {
+				//
+				// CAN fit in SRAM, hence we'll use SRAM...
+				// And SRAM allowed
+				//
+				IPADBG("V6 CT with size 0x%08zX will reside in: %s\n",
+						table_alloc->size,
+						ipa3_nat_mem_in_as_str(IPA_NAT_MEM_IN_SRAM));
 
-			dev->vaddr =
-				dma_alloc_coherent(
-					ipa3_ctx->pdev,
-					dev->table_alloc_size,
-					&dev->dma_handle,
-					gfp_flags);
+				if (ctm_ptr->sram_in_use) {
+					IPAERR("Memory already allocated\n");
+					result = -EPERM;
+					goto bail;
+				}
 
-			if (dev->vaddr == NULL) {
-				IPAERR("memory alloc failed\n");
-				result = -ENOMEM;
-				goto bail;
+				ct_mld_ptr = &ctm_ptr->mem_loc[IPA_NAT_MEM_IN_SRAM];
+
+				ct_mld_ptr->table_alloc_size = table_alloc->size;
+
+				ct_mld_ptr->phys_addr =
+					ipa3_ctx->ipa_wrapper_base +
+					ipa3_ctx->ctrl->ipa_reg_base_ofst +
+					ipahal_get_reg_n_ofst(
+						IPA_SW_AREA_RAM_DIRECT_ACCESS_n,
+						0) +
+						IPA_IPV6CT_PHYS_MEM_OFFSET;
+
+				IPADBG("CT phys_addr : %lu", ct_mld_ptr->phys_addr);
+
+				ct_mld_ptr->io_vaddr = ioremap(
+					ct_mld_ptr->phys_addr, IPA_IPV6CT_PHYS_MEM_SIZE);
+
+				if (ct_mld_ptr->io_vaddr == NULL) {
+					IPAERR("ioremap failed\n");
+					result = -ENOMEM;
+					goto bail;
+				}
+
+				tmp_ptr = (uintptr_t) ct_mld_ptr->io_vaddr;
+
+				ct_mld_ptr->vaddr = (void *) tmp_ptr;
+
+				ctm_ptr->sram_in_use    = true;
+				ctm_ptr->last_alloc_loc = IPA_NAT_MEM_IN_SRAM;
+
+			} else {
+
+				//
+				// CAN NOT fit in SRAM OR SRAM not allowed, hence we'll allocate DDR...
+				//
+				IPADBG("V6 CT with size 0x%08zX will reside in: %s\n",
+					   table_alloc->size,
+					   ipa3_nat_mem_in_as_str(IPA_NAT_MEM_IN_DDR));
+
+				if (ctm_ptr->ddr_in_use) {
+					IPAERR("Memory already allocated\n");
+					result = -EPERM;
+					goto bail;
+				}
+
+				ct_mld_ptr = &ctm_ptr->mem_loc[IPA_NAT_MEM_IN_DDR];
+
+				ct_mld_ptr->table_alloc_size = table_alloc->size;
+
+				ct_mld_ptr->vaddr =
+					dma_alloc_coherent(
+						ipa3_ctx->pdev,
+						ct_mld_ptr->table_alloc_size,
+						&ct_mld_ptr->dma_handle,
+						gfp_flags);
+
+				if (ct_mld_ptr->vaddr == NULL) {
+					IPAERR("memory alloc failed\n");
+					result = -ENOMEM;
+					goto bail;
+				}
+
+				ctm_ptr->ddr_in_use     = true;
+				ctm_ptr->last_alloc_loc = IPA_NAT_MEM_IN_DDR;
 			}
 		}
 	}
@@ -876,6 +1021,8 @@ static int ipa3_nat_ipv6ct_check_table_params(
 
 	struct ipa3_nat_mem *nm_ptr;
 	struct ipa3_nat_mem_loc_data *mld_ptr;
+	struct ipa3_ipv6ct_mem *ctm_ptr;
+	struct ipa3_ct_mem_loc_data *ct_mld_ptr;
 
 	int ret = 0;
 
@@ -892,14 +1039,19 @@ static int ipa3_nat_ipv6ct_check_table_params(
 
 	if (dev->is_ipv6ct_mem) {
 
-		orig_alloc_size = dev->table_alloc_size;
+		ctm_ptr = (struct ipa3_ipv6ct_mem *) dev;
 
-		if (offset > UINT_MAX - dev->dma_handle) {
-			IPAERR_RL("Failed due to integer overflow\n");
-			IPAERR_RL("%s dma_handle: 0x%pa offset: 0x%x\n",
-					  dev->name, &dev->dma_handle, offset);
-			ret = -EPERM;
-			goto bail;
+		ct_mld_ptr         = &ctm_ptr->mem_loc[nmi];
+		orig_alloc_size    = ct_mld_ptr->table_alloc_size;
+
+		if (nmi == IPA_NAT_MEM_IN_DDR) {
+			if (offset > UINT_MAX - ct_mld_ptr->dma_handle) {
+				IPAERR_RL("Failed due to integer overflow\n");
+				IPAERR_RL("%s dma_handle: 0x%pa offset: 0x%x\n",
+				  dev->name, &ct_mld_ptr->dma_handle, offset);
+				ret = -EPERM;
+				goto bail;
+			}
 		}
 
 	} else { /* dev->is_nat_mem */
@@ -981,6 +1133,23 @@ static inline void ipa3_nat_ipv6ct_create_init_cmd(
 	table_init_cmd->size_expansion_table = expn_table_entries;
 	IPADBG("%s expansion table size:0x%x\n",
 		table_name, expn_table_entries);
+
+	if (ipa3_ctx->ipa_hw_type >= IPA_HW_v7_0) {
+		/* NAT Driver sends table size in entries minus 1.
+		Since in IPAv7 this field was changed to hold
+		the power of 2 of the entries, we add 1. */
+		table_init_cmd->size_base_table = ilog2(table_entries + 1);
+		IPADBG("%s base table size:0x%x, base table size power of 2:%d\n",
+		       table_name, table_entries + 1,
+		       table_init_cmd->size_base_table);
+	} else {
+		table_init_cmd->size_base_table = table_entries;
+		IPADBG("%s base table size:0x%x\n", table_name, table_entries);
+
+		table_init_cmd->size_expansion_table = expn_table_entries;
+		IPADBG("%s expansion table size:0x%x\n", table_name,
+		       expn_table_entries);
+	}
 }
 
 static inline bool chk_sram_offset_alignment(
@@ -1023,29 +1192,58 @@ static inline int ipa3_nat_ipv6ct_init_device_structure(
 
 	if (dev->is_ipv6ct_mem) {
 
+		struct ipa3_ipv6ct_mem *ctm_ptr = (struct ipa3_ipv6ct_mem *) dev;
+		struct ipa3_ct_mem_loc_data *ct_mld_p =
+			&ctm_ptr->mem_loc[nmi];
+
 		IPADBG("v6\n");
 
-		dev->base_table_addr =
-			(char *) dev->base_address + base_table_offset;
+		ctm_ptr->active_table = nmi;
+
+		ct_mld_p->base_table_addr =
+			(char *) ct_mld_p->base_address + base_table_offset;
 
 		IPADBG("%s base_table_addr: 0x%pK\n",
-			   dev->name, dev->base_table_addr);
+				  dev->name, ct_mld_p->base_table_addr);
 
-		dev->expansion_table_addr =
-			(char *) dev->base_address + expn_table_offset;
+		ct_mld_p->expansion_table_addr =
+			(char *) ct_mld_p->base_address + expn_table_offset;
 
 		IPADBG("%s expansion_table_addr: 0x%pK\n",
-			   dev->name, dev->expansion_table_addr);
+				  dev->name, ct_mld_p->expansion_table_addr);
 
 		IPADBG("%s table_entries: %d\n",
-			   dev->name, table_entries);
+				  dev->name, table_entries);
 
-		dev->table_entries = table_entries;
+		ct_mld_p->table_entries = table_entries;
 
 		IPADBG("%s expn_table_entries: %d\n",
-			   dev->name, expn_table_entries);
+				  dev->name, expn_table_entries);
 
-		dev->expn_table_entries = expn_table_entries;
+		ct_mld_p->expn_table_entries = expn_table_entries;
+
+		if (nmi == IPA_NAT_MEM_IN_DDR) {
+			if (focus_change)
+				ctm_ptr->switch2ddr_cnt++;
+		} else {
+			/*
+			 * The IPA wants certain SRAM addresses
+			 * to have particular low order bits to
+			 * be zero.  We test here to ensure...
+			 */
+			if (!chk_sram_offset_alignment(
+				 (uintptr_t) ct_mld_p->base_table_addr,
+				 63) ||
+				!chk_sram_offset_alignment(
+				 (uintptr_t) ct_mld_p->expansion_table_addr,
+				 63)) {
+				ret = -ENODEV;
+				goto done;
+			}
+
+			if (focus_change)
+				ctm_ptr->switch2sram_cnt++;
+		}
 
 	} else if (dev->is_nat_mem) {
 
@@ -1210,6 +1408,7 @@ static int ipa3_nat_send_init_cmd(struct ipahal_imm_cmd_ip_v4_nat_init *cmd,
 	int i, num_cmd = 0, result;
 	struct ipahal_reg_valmask valmask;
 	struct ipahal_imm_cmd_register_write reg_write_coal_close;
+	uint32_t cache_flush_done = 0;
 
 	IPADBG("\n");
 
@@ -1298,10 +1497,52 @@ static int ipa3_nat_send_init_cmd(struct ipahal_imm_cmd_ip_v4_nat_init *cmd,
 		IPADBG("added PDN table copy cmd\n");
 	}
 
+	/* Register Write IC to flush NAT cache */
+	if (ipa3_ctx->ipa_hw_type >= IPA_HW_v7_0) {
+		struct ipahal_imm_cmd_register_write reg_write_cmd = {0};
+
+		reg_write_cmd.offset = ipahal_get_reg_ofst(
+				IPA_NAT_AND_CONNECTION_TRACKING_CACHE_FLUSH);
+		reg_write_cmd.skip_pipeline_clear = false;
+		reg_write_cmd.pipeline_clear_options = IPAHAL_HPS_CLEAR;
+		reg_write_cmd.value = 0x1;
+		reg_write_cmd.value_mask = 0x1;
+		
+		cmd_pyld[num_cmd] = ipahal_construct_imm_cmd(
+				IPA_IMM_CMD_REGISTER_WRITE, &reg_write_cmd, false);
+		if (!cmd_pyld[num_cmd]) {
+			IPAERR(
+			"fail construct register_write imm cmd\n");
+			result = -ENOMEM;
+			goto destroy_imm_cmd;
+		}
+		ipa3_init_imm_cmd_desc(&desc[num_cmd], cmd_pyld[num_cmd]);
+		++num_cmd;
+		IPADBG("Added Register Write IC to flush NAT cache\n");
+	}
+
 	result = ipa3_send_cmd(num_cmd, desc);
 	if (result) {
 		IPAERR("fail to send NAT init immediate command\n");
+		result = -ENOMEM;
 		goto destroy_imm_cmd;
+	}
+
+	/* Poll IPA_NAT_AND_CONNECTION_TRACKING_CACHE_STATUS, bit 0 */
+	if (ipa3_ctx->ipa_hw_type >= IPA_HW_v7_0) {
+		uint8_t count = 0;
+		do {
+			usleep_range(50, 100);
+			cache_flush_done = ipahal_read_reg(IPA_NAT_AND_CONNECTION_TRACKING_CACHE_STATUS);
+			IPADBG("Cache flush yet to be completed, cache_flush_done: %d, count: %d\n", cache_flush_done, count);
+			count++;
+		} while ((count < 20) && (IPA_NAT_CACHE_FLUSH_DONE(cache_flush_done) == false));
+
+		if (count > 20) {
+			IPAERR("Fail to read IPA_NAT_AND_CONNECTION_TRACKING_CACHE_STATUS \n");
+			result = -ENOMEM;
+			goto destroy_imm_cmd;
+		}
 	}
 
 	IPADBG("return\n");
@@ -1321,6 +1562,7 @@ static int ipa3_ipv6ct_send_init_cmd(struct ipahal_imm_cmd_ip_v6_ct_init *cmd)
 	int i, num_cmd = 0, result;
 	struct ipahal_reg_valmask valmask;
 	struct ipahal_imm_cmd_register_write reg_write_coal_close;
+	uint32_t cache_flush_done = 0;
 
 	IPADBG("\n");
 
@@ -1385,10 +1627,51 @@ static int ipa3_ipv6ct_send_init_cmd(struct ipahal_imm_cmd_ip_v6_ct_init *cmd)
 	ipa3_init_imm_cmd_desc(&desc[num_cmd], cmd_pyld[num_cmd]);
 	++num_cmd;
 
+	/* Register Write IC to flush NAT cache */
+	if (ipa3_ctx->ipa_hw_type >= IPA_HW_v7_0) {
+		struct ipahal_imm_cmd_register_write reg_write_cmd = {0};
+
+		reg_write_cmd.offset = ipahal_get_reg_ofst(
+				IPA_NAT_AND_CONNECTION_TRACKING_CACHE_FLUSH);
+		reg_write_cmd.skip_pipeline_clear = false;
+		reg_write_cmd.pipeline_clear_options = IPAHAL_HPS_CLEAR;
+		reg_write_cmd.value = 0x1;
+		reg_write_cmd.value_mask = 0x1;
+		
+		cmd_pyld[num_cmd] = ipahal_construct_imm_cmd(
+				IPA_IMM_CMD_REGISTER_WRITE, &reg_write_cmd, false);
+		if (!cmd_pyld[num_cmd]) {
+			IPAERR(
+			"fail construct register_write imm cmd\n");
+			result = -ENOMEM;
+			goto destroy_imm_cmd;
+		}
+		ipa3_init_imm_cmd_desc(&desc[num_cmd], cmd_pyld[num_cmd]);
+		++num_cmd;
+		IPADBG("Added Register Write IC to flush NAT cache\n");
+	}
+
 	result = ipa3_send_cmd(num_cmd, desc);
 	if (result) {
 		IPAERR("Fail to send IPv6CT init immediate command\n");
 		goto destroy_imm_cmd;
+	}
+
+	/* Poll IPA_NAT_AND_CONNECTION_TRACKING_CACHE_STATUS, bit 0 */
+	if (ipa3_ctx->ipa_hw_type >= IPA_HW_v7_0) {
+		uint8_t count = 0;
+		do {
+			usleep_range(50, 100);
+			cache_flush_done = ipahal_read_reg(IPA_NAT_AND_CONNECTION_TRACKING_CACHE_STATUS);
+			IPADBG("Cache flush yet to be completed,cache_flush_done: %d, count: %d\n", cache_flush_done, count);
+			count++;
+		} while ((count < 20) && (IPA_NAT_CACHE_FLUSH_DONE(cache_flush_done) == false));
+
+		if (count > 20) {
+			IPAERR("Fail to read IPA_NAT_AND_CONNECTION_TRACKING_CACHE_STATUS \n");
+			result = -ENOMEM;
+			goto destroy_imm_cmd;
+		}
 	}
 
 	IPADBG("return\n");
@@ -1599,12 +1882,30 @@ int ipa3_ipv6ct_init_cmd(
 	struct ipa_ioc_ipv6ct_init *init)
 {
 	struct ipa3_nat_ipv6ct_common_mem *dev = &ipa3_ctx->ipv6ct_mem.dev;
-
+	struct ipa3_ipv6ct_mem *ctm_ptr = (struct ipa3_ipv6ct_mem *) dev;
+	enum ipa3_nat_mem_in nmi;
+	struct ipa3_ct_mem_loc_data *ct_mld_ptr;
 	struct ipahal_imm_cmd_ip_v6_ct_init cmd;
 
 	int result;
 
 	IPADBG("In\n");
+
+	IPADBG("nmi(%hhu) %d\n", init->mem_type, ct_sram_compatible);
+
+	if (!ct_sram_compatible) {
+		init->mem_type     = 0;
+		init->focus_change = 0;
+		IPADBG("nmi(%hhu) %d\n", init->mem_type, ct_sram_compatible);
+	}
+
+	nmi = init->mem_type;
+
+	IPADBG("nmi(%s)\n", ipa3_nat_mem_in_as_str(nmi));
+
+	IPADBG("tbl_index(%d) table_entries(%u)\n",
+			  init->tbl_index,
+			  init->table_entries);
 
 	memset(&cmd, 0, sizeof(cmd));
 
@@ -1623,14 +1924,16 @@ int ipa3_ipv6ct_init_cmd(
 		return -EPERM;
 	}
 
-	if (!dev->is_mapped) {
+	ct_mld_ptr = &ctm_ptr->mem_loc[nmi];
+
+	if (!ct_mld_ptr->is_mapped) {
 		IPAERR_RL("attempt to init %s before mmap\n",
 				  dev->name);
 		return -EPERM;
 	}
 
 	result = ipa3_nat_ipv6ct_check_table_params(
-		dev, IPA_NAT_MEM_IN_DDR,
+		dev, nmi,
 		init->base_table_offset,
 		init->table_entries + 1,
 		IPAHAL_NAT_IPV6CT);
@@ -1641,7 +1944,7 @@ int ipa3_ipv6ct_init_cmd(
 	}
 
 	result = ipa3_nat_ipv6ct_check_table_params(
-		dev, IPA_NAT_MEM_IN_DDR,
+		dev, nmi,
 		init->expn_table_offset,
 		init->expn_table_entries,
 		IPAHAL_NAT_IPV6CT);
@@ -1652,18 +1955,31 @@ int ipa3_ipv6ct_init_cmd(
 	}
 
 	IPADBG("Will install v6 NAT in: %s\n",
-		   ipa3_nat_mem_in_as_str(IPA_NAT_MEM_IN_DDR));
+		   ipa3_nat_mem_in_as_str(nmi));
 
-	ipa3_nat_ipv6ct_create_init_cmd(
+	if (nmi == IPA_NAT_MEM_IN_DDR) {
+		ipa3_nat_ipv6ct_create_init_cmd(
 		&cmd.table_init,
 		false,
-		dev->dma_handle,
+		ct_mld_ptr->dma_handle,
 		init->tbl_index,
 		init->base_table_offset,
 		init->expn_table_offset,
 		init->table_entries,
 		init->expn_table_entries,
 		dev->name);
+	} else {
+		ipa3_nat_ipv6ct_create_init_cmd(
+		&cmd.table_init,
+		true,
+		IPA_RAM_IPV6CT_OFST,
+		init->tbl_index,
+		init->base_table_offset,
+		init->expn_table_offset,
+		init->table_entries,
+		init->expn_table_entries,
+		dev->name);
+	}
 
 	IPADBG("posting ip_v6_ct_init imm command\n");
 
@@ -1676,12 +1992,12 @@ int ipa3_ipv6ct_init_cmd(
 
 	ipa3_nat_ipv6ct_init_device_structure(
 		dev,
-		IPA_NAT_MEM_IN_DDR,
+		nmi,
 		init->base_table_offset,
 		init->expn_table_offset,
 		init->table_entries,
 		init->expn_table_entries,
-		0, 0, 0);
+		0, 0, init->focus_change);
 
 	dev->is_hw_init = true;
 
@@ -1820,6 +2136,41 @@ bail:
 	return result;
 }
 
+static uint32_t ipa3_nat_ipv6ct_calculate_table_size_v7_0(
+	enum ipa3_nat_mem_in nmi,
+	uint8_t base_addr)
+{
+	size_t entry_size;
+	u32 num_entries;
+	enum ipahal_nat_type nat_type;
+	struct ipa3_nat_mem_loc_data *mld_ptr = &ipa3_ctx->nat_mem.mem_loc[nmi];
+	struct ipa3_ct_mem_loc_data *ct_mld_ptr = &ipa3_ctx->ipv6ct_mem.mem_loc[nmi];
+
+	switch (base_addr) {
+	case IPA_NAT_BASE_TBL_v7_0:
+		num_entries = mld_ptr->table_entries + 1;
+		nat_type = IPAHAL_NAT_IPV4;
+		break;
+	case IPA_NAT_INDX_TBL_v7_0:
+		num_entries = mld_ptr->table_entries + 1;
+		nat_type = IPAHAL_NAT_IPV4_INDEX;
+		break;
+	case IPA_IPV6CT_BASE_TBL_v7_0:
+		num_entries = ct_mld_ptr->table_entries + 1;
+		nat_type = IPAHAL_NAT_IPV6CT;
+		IPADBG("ipv6ct base num_ent : %d\n", num_entries);
+		break;
+	default:
+		IPAERR_RL("Invalid base_addr %d for table DMA command\n",
+			base_addr);
+		return 0;
+	}
+
+	ipahal_nat_entry_size(nat_type, &entry_size);
+
+	return entry_size * num_entries;
+}
+
 static uint32_t ipa3_nat_ipv6ct_calculate_table_size(
 	enum ipa3_nat_mem_in nmi,
 	uint8_t base_addr)
@@ -1828,6 +2179,7 @@ static uint32_t ipa3_nat_ipv6ct_calculate_table_size(
 	u32 num_entries;
 	enum ipahal_nat_type nat_type;
 	struct ipa3_nat_mem_loc_data *mld_ptr = &ipa3_ctx->nat_mem.mem_loc[nmi];
+	struct ipa3_ct_mem_loc_data *ct_mld_ptr = &ipa3_ctx->ipv6ct_mem.mem_loc[nmi];
 
 	switch (base_addr) {
 	case IPA_NAT_BASE_TBL:
@@ -1847,12 +2199,14 @@ static uint32_t ipa3_nat_ipv6ct_calculate_table_size(
 		nat_type = IPAHAL_NAT_IPV4_INDEX;
 		break;
 	case IPA_IPV6CT_BASE_TBL:
-		num_entries = ipa3_ctx->ipv6ct_mem.dev.table_entries + 1;
+		num_entries = ct_mld_ptr->table_entries + 1;
 		nat_type = IPAHAL_NAT_IPV6CT;
+		IPADBG("ipv6ct base num_ent : %d\n", num_entries);
 		break;
 	case IPA_IPV6CT_EXPN_TBL:
-		num_entries = ipa3_ctx->ipv6ct_mem.dev.expn_table_entries;
+		num_entries = ct_mld_ptr->expn_table_entries;
 		nat_type = IPAHAL_NAT_IPV6CT;
+		IPADBG("ipv6ct expan num_ent : %d\n", num_entries);
 		break;
 	default:
 		IPAERR_RL("Invalid base_addr %d for table DMA command\n",
@@ -1862,7 +2216,60 @@ static uint32_t ipa3_nat_ipv6ct_calculate_table_size(
 
 	ipahal_nat_entry_size(nat_type, &entry_size);
 
+	IPADBG("ipv6ct num_ent : %d entry size %zu\n", num_entries, entry_size);
 	return entry_size * num_entries;
+}
+
+static int ipa3_table_validate_table_write_one(
+	enum ipa3_nat_mem_in        nmi,
+	struct ipa_ioc_table_write_one *param)
+{
+	uint32_t table_size;
+
+	if (param->table_index >= 1) {
+		IPAERR_RL("Unsupported table index %u\n", param->table_index);
+		return -EPERM;
+	}
+
+	switch (param->table_Select){
+	case IPA_NAT_BASE_TBL_v7_0:
+	case IPA_NAT_INDX_TBL_v7_0:
+		if (!ipa3_ctx->nat_mem.dev.is_hw_init) {
+			IPAERR_RL("attempt to write to %s before HW int\n",
+				ipa3_ctx->nat_mem.dev.name);
+			return -EPERM;
+		}
+		IPADBG("nmi(%s)\n", ipa3_nat_mem_in_as_str(nmi));
+		break;
+	case IPA_IPV6CT_BASE_TBL_v7_0:
+		if (ipa3_ctx->ipa_hw_type < IPA_HW_v4_0) {
+			IPAERR_RL("IPv6 connection tracking isn't supported\n");
+			return -EPERM;
+		}
+
+		if (!ipa3_ctx->ipv6ct_mem.dev.is_hw_init) {
+			IPAERR_RL("attempt to write to %s before HW int\n",
+				ipa3_ctx->ipv6ct_mem.dev.name);
+			return -EPERM;
+		}
+		break;
+	default:
+		IPAERR_RL("Invalid table_Select %d for table Write command\n",
+			param->table_Select);
+		return -EPERM;
+	}
+ 
+	table_size = ipa3_nat_ipv6ct_calculate_table_size_v7_0(
+		nmi,
+		param->table_Select);
+
+	if (!table_size) {
+		IPAERR_RL("Failed to calculate table size for table_Select %d\n",
+				  param->table_Select);
+		return -EPERM;
+	}
+
+	return 0;
 }
 
 static int ipa3_table_validate_table_dma_one(
@@ -1876,7 +2283,7 @@ static int ipa3_table_validate_table_dma_one(
 		return -EPERM;
 	}
 
-	switch (param->base_addr) {
+	switch ((enum ipa_nat_ipv6ct_table_type)param->base_addr) {
 	case IPA_NAT_BASE_TBL:
 	case IPA_NAT_EXPN_TBL:
 	case IPA_NAT_INDX_TBL:
@@ -1928,6 +2335,169 @@ static int ipa3_table_validate_table_dma_one(
 	return 0;
 }
 
+int ipa3_table_write_cmd(
+	struct ipa_ioc_table_write_cmd* dma)
+{
+	struct ipa3_nat_ipv6ct_common_mem *dev = &ipa3_ctx->nat_mem.dev;
+
+	enum ipahal_imm_cmd_name cmd_name = IPA_IMM_CMD_TABLE_WRITE;
+
+	struct ipahal_imm_cmd_table_dma_v7_0 cmd;
+	struct ipahal_imm_cmd_pyld *cmd_pyld[IPA_MAX_NUM_OF_TABLE_WRITE_CMD_DESC];
+	struct ipa3_desc desc[IPA_MAX_NUM_OF_TABLE_WRITE_CMD_DESC];
+
+	uint8_t cnt, num_cmd = 0;
+
+	int result = 0;
+	int i;
+	struct ipahal_reg_valmask valmask;
+	struct ipahal_imm_cmd_register_write reg_write_coal_close;
+	int max_dma_table_cmds = IPA_MAX_NUM_OF_TABLE_WRITE_CMD_DESC;
+
+	IPADBG("In\n");
+
+	if (dma == NULL) {
+		IPAERR("dma null ptr\n");
+		result = -EINVAL;
+		goto bail;
+	}
+
+	if (!sram_compatible)
+		dma->mem_type = 0;
+
+	if (!dev->is_dev_init) {
+		IPAERR_RL("NAT hasn't been initialized\n");
+		result = -EPERM;
+		goto bail;
+	}
+
+	if (!IPA_VALID_NAT_MEM_IN(dma->mem_type)) {
+		IPAERR_RL("Invalid ipa3_nat_mem_in type (%u)\n",
+				  dma->mem_type);
+		result = -EPERM;
+		goto bail;
+	}
+
+	IPADBG("nmi(%s)\n", ipa3_nat_mem_in_as_str(dma->mem_type));
+
+	memset(&cmd, 0, sizeof(cmd));
+	memset(cmd_pyld, 0, sizeof(cmd_pyld));
+	memset(desc, 0, sizeof(desc));
+
+	/**
+	 * We use a descriptor for closing coalsceing endpoint
+	 * by immediate command. So, DMA entries should be less than
+	 * IPA_MAX_NUM_OF_TABLE_WRITE_CMD_DESC - 1 to overcome
+	 * buffer overflow of ipa3_desc array.
+	 */
+	if (ipa_get_ep_mapping(IPA_CLIENT_APPS_WAN_COAL_CONS) != -1)
+		max_dma_table_cmds -= 1;
+
+	if (!dma->entries || dma->entries > (max_dma_table_cmds - 1)) {
+		IPAERR_RL("Invalid number of entries %d\n",
+			dma->entries);
+		result = -EPERM;
+		goto bail;
+	}
+
+	for (cnt = 0; cnt < dma->entries; ++cnt) {
+
+		result = ipa3_table_validate_table_write_one(
+			dma->mem_type, &dma->dma[cnt]);
+
+		if (result) {
+			IPAERR_RL("Table DMA command parameter %d is invalid\n",
+					  cnt);
+			goto bail;
+		}
+	}
+
+	/* IC to close the coal frame before HPS Clear if coal is enabled */
+	if (ipa_get_ep_mapping(IPA_CLIENT_APPS_WAN_COAL_CONS) != -1
+		&& !ipa3_ctx->ulso_wa) {
+		u32 offset = 0;
+
+		i = ipa_get_ep_mapping(IPA_CLIENT_APPS_WAN_COAL_CONS);
+		reg_write_coal_close.skip_pipeline_clear = false;
+		reg_write_coal_close.pipeline_clear_options = IPAHAL_HPS_CLEAR;
+		if (ipa3_ctx->ipa_hw_type < IPA_HW_v5_0)
+			offset = ipahal_get_reg_ofst(
+				IPA_AGGR_FORCE_CLOSE);
+		else
+			offset = ipahal_get_ep_reg_offset(
+				IPA_AGGR_FORCE_CLOSE_n, i);
+		reg_write_coal_close.offset = offset;
+		ipahal_get_aggr_force_close_valmask(i, &valmask);
+		reg_write_coal_close.value = valmask.val;
+		reg_write_coal_close.value_mask = valmask.mask;
+		cmd_pyld[num_cmd] = ipahal_construct_imm_cmd(
+			IPA_IMM_CMD_REGISTER_WRITE,
+			&reg_write_coal_close, false);
+		if (!cmd_pyld[num_cmd]) {
+			IPAERR("failed to construct coal close IC\n");
+			result = -ENOMEM;
+			goto destroy_imm_cmd;
+		}
+		ipa3_init_imm_cmd_desc(&desc[num_cmd], cmd_pyld[num_cmd]);
+		++num_cmd;
+	}
+
+	/*
+	 * NO-OP IC for ensuring that IPA pipeline is empty
+	 */
+	cmd_pyld[num_cmd] =
+		ipahal_construct_nop_imm_cmd(false, IPAHAL_HPS_CLEAR, false);
+
+	if (!cmd_pyld[num_cmd]) {
+		IPAERR("Failed to construct NOP imm cmd\n");
+		result = -ENOMEM;
+		goto destroy_imm_cmd;
+	}
+
+	ipa3_init_imm_cmd_desc(&desc[num_cmd], cmd_pyld[num_cmd]);
+
+	++num_cmd;
+
+	for (cnt = 0; cnt < dma->entries; ++cnt) {
+
+		cmd.table_index            = dma->dma[cnt].table_index;
+		cmd.table_Select           = dma->dma[cnt].table_Select;
+		cmd.offset_within_entry    = dma->dma[cnt].offset_within_entry;
+		cmd.entry_index            = dma->dma[cnt].entry_index;
+		cmd.data                   = dma->dma[cnt].data;
+		cmd.cache_entry_evict      = (bool)dma->dma[cnt].cache_entry_evict;
+		cmd.no_write               = (bool)dma->dma[cnt].no_write;
+		cmd.cache_entry_hash_value = dma->dma[cnt].cache_entry_hash_value;
+		cmd.write_bitmask          = dma->dma[cnt].write_bitmask;
+
+		cmd_pyld[num_cmd] =
+			ipahal_construct_imm_cmd(cmd_name, &cmd, false);
+
+		if (!cmd_pyld[num_cmd]) {
+			IPAERR_RL("Fail to construct table_dma imm cmd\n");
+			result = -ENOMEM;
+			goto destroy_imm_cmd;
+		}
+
+		ipa3_init_imm_cmd_desc(&desc[num_cmd], cmd_pyld[num_cmd]);
+
+		++num_cmd;
+	}
+
+	result = ipa3_send_cmd(num_cmd, desc);
+
+	if (result)
+		IPAERR("Fail to send table_dma immediate command\n");
+
+destroy_imm_cmd:
+	for (cnt = 0; cnt < num_cmd; ++cnt)
+		ipahal_destroy_imm_cmd(cmd_pyld[cnt]);
+
+bail:
+	IPADBG("Out\n");
+
+	return result;
+}
 
 /**
  * ipa3_table_dma_cmd() - Post TABLE_DMA command to IPA HW
@@ -2115,31 +2685,71 @@ static void ipa3_nat_ipv6ct_free_mem(
 	struct ipa3_nat_mem *nm_ptr;
 	struct ipa3_nat_mem_loc_data *mld_ptr;
 
+	struct ipa3_ipv6ct_mem *ctm_ptr;
+	struct ipa3_ct_mem_loc_data *ct_mld_ptr;
+
 	if (dev->is_ipv6ct_mem) {
 
 		IPADBG("In: v6\n");
 
-		if (dev->vaddr) {
-			IPADBG("Freeing dma memory for %s\n", dev->name);
+		ctm_ptr = (struct ipa3_ipv6ct_mem *) dev;
 
-			dma_free_coherent(
-				ipa3_ctx->pdev,
-				dev->table_alloc_size,
-				dev->vaddr,
-				dev->dma_handle);
+		if (ctm_ptr->ddr_in_use) {
+
+			ctm_ptr->ddr_in_use = false;
+
+			ct_mld_ptr = &ctm_ptr->mem_loc[IPA_NAT_MEM_IN_DDR];
+
+			if (ct_mld_ptr->vaddr) {
+				IPADBG("Freeing dma memory for %s\n",
+						   dev->name);
+
+				dma_free_coherent(
+					ipa3_ctx->pdev,
+					ct_mld_ptr->table_alloc_size,
+					ct_mld_ptr->vaddr,
+					ct_mld_ptr->dma_handle);
+			}
+
+			ct_mld_ptr->vaddr                      = NULL;
+			ct_mld_ptr->dma_handle                 = 0;
+			ct_mld_ptr->table_alloc_size           = 0;
+			ct_mld_ptr->table_entries              = 0;
+			ct_mld_ptr->expn_table_entries         = 0;
+			ct_mld_ptr->base_table_addr            = NULL;
+			ct_mld_ptr->expansion_table_addr       = NULL;
+
 		}
 
-		dev->vaddr                = NULL;
-		dev->dma_handle           = 0;
-		dev->table_alloc_size     = 0;
-		dev->base_table_addr      = NULL;
-		dev->expansion_table_addr = NULL;
-		dev->table_entries        = 0;
-		dev->expn_table_entries   = 0;
+		if (ctm_ptr->sram_in_use) {
 
+			ctm_ptr->sram_in_use = false;
+
+			ct_mld_ptr = &ctm_ptr->mem_loc[IPA_NAT_MEM_IN_SRAM];
+
+			if (ct_mld_ptr->io_vaddr) {
+					IPADBG("Unmappung sram memory for %s\n",
+						   dev->name);
+					iounmap(ct_mld_ptr->io_vaddr);
+			}
+
+			ct_mld_ptr->io_vaddr                   = NULL;
+			ct_mld_ptr->vaddr                      = NULL;
+			ct_mld_ptr->dma_handle                 = 0;
+			ct_mld_ptr->table_alloc_size           = 0;
+			ct_mld_ptr->table_entries              = 0;
+			ct_mld_ptr->expn_table_entries         = 0;
+			ct_mld_ptr->base_table_addr            = NULL;
+			ct_mld_ptr->expansion_table_addr       = NULL;
+		}
 		dev->is_hw_init           = false;
 		dev->is_mapped            = false;
-	} else {
+
+		memset(ctm_ptr->mem_loc, 0, sizeof(ctm_ptr->mem_loc));
+
+	}
+	else
+	{
 		if (dev->is_nat_mem) {
 
 			IPADBG("In: v4\n");
@@ -2338,6 +2948,69 @@ int ipa3_nat_del_cmd(struct ipa_ioc_v4_nat_del *del)
 }
 
 /**
+ * ipa3_nat_cleanup_cmd() - Delete a NAT table
+ *
+ * Called by NAT client driver to delete the nat table
+ * as part of cleanup if IPACM restart
+ *
+ * Returns:     0 on success, negative on failure
+ */
+
+int ipa3_nat_cleanup_cmd(void)
+{
+	struct ipa3_nat_ipv6ct_common_mem *dev = &ipa3_ctx->nat_mem.dev;
+	struct ipa3_nat_ipv6ct_common_mem *ct_dev = &ipa3_ctx->ipv6ct_mem.dev;
+	struct ipa3_nat_mem *nm_ptr;
+	struct ipa3_ipv6ct_mem *ctm_ptr;
+	struct ipa_ioc_nat_ipv6ct_table_del del;
+
+	int result = 0;
+
+	IPADBG("In\n");
+
+	if (!dev->is_dev_init) {
+		IPAERR("NAT hasn't been initialized\n");
+		result = -EPERM;
+		goto bail;
+	}
+	if (!ct_dev->is_dev_init) {
+		IPAERR("CT hasn't been initialized\n");
+		result = -EPERM;
+		goto bail;
+	}
+	if (dev->is_nat_mem) {
+		nm_ptr = (struct ipa3_nat_mem *) dev;
+		if (nm_ptr->sram_in_use) {
+			memset(&del, 0, sizeof(del));
+			del.mem_type = IPA_NAT_MEM_IN_SRAM;
+			ipa3_del_nat_table(&del);
+		}
+		if (nm_ptr->ddr_in_use) {
+			memset(&del, 0, sizeof(del));
+			del.mem_type = IPA_NAT_MEM_IN_DDR;
+			ipa3_del_nat_table(&del);
+		}
+	}
+	if (dev->is_ipv6ct_mem) {
+		ctm_ptr = (struct ipa3_ipv6ct_mem *) dev;
+		if (ctm_ptr->sram_in_use) {
+			memset(&del, 0, sizeof(del));
+			del.mem_type = IPA_NAT_MEM_IN_SRAM;
+			ipa3_del_nat_table(&del);
+		}
+		if (ctm_ptr->ddr_in_use) {
+			memset(&del, 0, sizeof(del));
+			del.mem_type = IPA_NAT_MEM_IN_DDR;
+			ipa3_del_nat_table(&del);
+		}
+	}
+
+bail:
+	IPADBG("Out\n");
+	return result;
+}
+
+/**
  * ipa3_del_nat_table() - Delete the NAT table
  * @del:	[in] delete table parameters
  *
@@ -2443,6 +3116,9 @@ int ipa3_del_ipv6ct_table(
 	struct ipa_ioc_nat_ipv6ct_table_del *del)
 {
 	struct ipa3_nat_ipv6ct_common_mem *dev = &ipa3_ctx->ipv6ct_mem.dev;
+	enum ipa3_nat_mem_in nmi;
+	struct ipa3_ipv6ct_mem *ctm_ptr = (struct ipa3_ipv6ct_mem *) dev;
+	struct ipa3_ct_mem_loc_data *ct_mld_ptr;
 
 	int result = 0;
 
@@ -2450,6 +3126,8 @@ int ipa3_del_ipv6ct_table(
 
 	if (!sram_compatible)
 		del->mem_type = 0;
+
+	nmi = del->mem_type;
 
 	if (!dev->is_dev_init) {
 		IPAERR("IPv6 connection tracking hasn't been initialized\n");
@@ -2462,6 +3140,10 @@ int ipa3_del_ipv6ct_table(
 		result = -EPERM;
 		goto bail;
 	}
+
+	IPADBG("nmi(%s)\n", ipa3_nat_mem_in_as_str(nmi));
+
+	ct_mld_ptr = &ctm_ptr->mem_loc[nmi];
 
 	mutex_lock(&dev->lock);
 
@@ -2547,4 +3229,100 @@ bail:
 	IPADBG("Out\n");
 
 	return ret;
+}
+
+int ipa3_ct_get_sram_info(
+	struct ipa_nat_in_sram_info *info_ptr)
+{
+	struct ipa3_nat_ipv6ct_common_mem *dev = &ipa3_ctx->ipv6ct_mem.dev;
+
+	int ret = 0;
+
+	IPADBG("In\n");
+
+	if (!info_ptr) {
+		IPAERR("Bad argument passed\n");
+		ret = -EINVAL;
+		goto bail;
+	}
+
+	if (!dev->is_dev_init) {
+		IPAERR_RL("CT hasn't been initialized\n");
+		ret = -EPERM;
+		goto bail;
+	}
+
+	ct_sram_compatible = true;
+
+	memset(info_ptr,
+		   0,
+		   sizeof(struct ipa_nat_in_sram_info));
+
+	/*
+	 * Size of SRAM set aside for the CT table.
+	 */
+	info_ptr->sram_mem_available_for_nat = IPA_RAM_IPV6CT_SIZE;
+
+	/*
+	 * If table's phys addr in SRAM is not page aligned, it will be
+	 * offset into the mmap'd VM by the amount calculated below.  This
+	 * value can be used by the app, so that it can know where the
+	 * table actually lives in the mmap'd VM...
+	 */
+	info_ptr->nat_table_offset_into_mmap =
+		(ipa3_ctx->ipa_wrapper_base +
+		 ipa3_ctx->ctrl->ipa_reg_base_ofst +
+		 ipahal_get_reg_n_ofst(
+			 IPA_SW_AREA_RAM_DIRECT_ACCESS_n,
+			 0) +
+		 IPA_RAM_IPV6CT_OFST) & ~PAGE_MASK;
+
+	/*
+	 * If the offset above plus the size of the CT table causes the
+	 * table to extend beyond the next page boundary, the app needs to
+	 * know it, so that it can increase the size used in the mmap
+	 * request...
+	 */
+	info_ptr->best_nat_in_sram_size_rqst =
+		roundup(
+			info_ptr->nat_table_offset_into_mmap +
+			IPA_RAM_IPV6CT_SIZE,
+			PAGE_SIZE);
+
+bail:
+	IPADBG("Out\n");
+
+	return ret;
+}
+
+int ipa3_nat_ct_timestamp_flush(void)
+{
+	int result = 0;
+	uint32_t cache_flush_done = 0;
+
+	IPADBG("\n");
+	
+	if (ipa3_ctx->ipa_hw_type >= IPA_HW_v7_0) {
+		/* Write to flush timestamp */
+		ipahal_write_reg_mask(IPA_NAT_AND_CONNECTION_TRACKING_CACHE_TIMESTAMPS_DB_FLUSH, 0x1, 0x1);
+
+		/* Poll IPA_NAT_AND_CONNECTION_TRACKING_CACHE_STATUS, bit 1 */
+		uint8_t count = 0;
+		do {
+			usleep_range(50, 100);
+			cache_flush_done = ipahal_read_reg(IPA_NAT_AND_CONNECTION_TRACKING_CACHE_STATUS);
+			IPADBG("Timestamp flush yet to be completed, cache_timestamp_db_flush_done: %d, count: %d\n", cache_flush_done, count);
+			count++;
+		} while ((count < 20) && (IPA_NAT_CACHE_TS_DB_FLUSH_DONE(cache_flush_done) == false));
+
+		if (count >= 20) {
+			IPAERR("Fail to read IPA_NAT_AND_CONNECTION_TRACKING_CACHE_STATUS \n");
+			result = -ENOMEM;
+			// goto destroy_imm_cmd;
+		}
+	}
+
+	IPADBG("return\n");
+
+	return result;
 }
