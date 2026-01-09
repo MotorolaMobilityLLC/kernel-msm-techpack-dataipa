@@ -92,8 +92,10 @@ static int ipa3_setup_wdi3_gsi_channel(u8 is_smmu_enabled,
 	if(ipa_get_wdi_version() == IPA_WDI_3_V2) {
 		gsi_channel_props.prot = GSI_CHAN_PROT_WDI3_V2;
 		gsi_evt_ring_props.intf = GSI_EVT_CHTYPE_WDI3_V2_EV;
-	}
-	else {
+	} else if (ipa_get_wdi_version() == IPA_WDI_5) {
+		gsi_channel_props.prot = GSI_CHAN_PROT_WDI5;
+		gsi_evt_ring_props.intf = GSI_EVT_CHTYPE_WDI5_EV;
+	} else {
 		gsi_channel_props.prot = GSI_CHAN_PROT_WDI3;
 		gsi_evt_ring_props.intf = GSI_EVT_CHTYPE_WDI3_EV;
 	}
@@ -216,10 +218,13 @@ static int ipa3_setup_wdi3_gsi_channel(u8 is_smmu_enabled,
 			(dir == IPA_WDI3_TX2_DIR))
 			gsi_channel_props.re_size = GSI_CHAN_RE_SIZE_32B;
 		else {
-			if (gsi_channel_props.prot == GSI_CHAN_PROT_WDI3_V2)
-				gsi_channel_props.re_size = GSI_CHAN_RE_SIZE_32B;
-			else 
-				gsi_channel_props.re_size = GSI_CHAN_RE_SIZE_64B;
+			if (gsi_channel_props.prot == GSI_CHAN_PROT_WDI3_V2 ||
+			    gsi_channel_props.prot == GSI_CHAN_PROT_WDI5)
+				gsi_channel_props.re_size =
+					GSI_CHAN_RE_SIZE_32B;
+			else
+				gsi_channel_props.re_size =
+					GSI_CHAN_RE_SIZE_64B;
 		}
 
 	} else
@@ -550,7 +555,8 @@ static int ipa3_setup_wdi3_gsi_channel(u8 is_smmu_enabled,
 			(1 << 8));
 	}
 
-	if(ipa_get_wdi_version() == IPA_WDI_3_V2) {
+	if(ipa_get_wdi_version() == IPA_WDI_3_V2 ||
+		ipa_get_wdi_version() == IPA_WDI_5) {
 
 		ch_scratch.wdi3_v2.wifi_rp_address_high =
 			ch_scratch.wdi3.wifi_rp_address_high;
