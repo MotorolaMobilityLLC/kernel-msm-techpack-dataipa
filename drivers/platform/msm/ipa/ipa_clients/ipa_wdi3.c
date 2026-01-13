@@ -49,6 +49,7 @@
 #define INVALID_INSTANCE_ID (-2)
 
 #define IPA_WDI_MAX_TX_FILTER 3
+#define WLAN_COOKIE_PROTOCOL_UDP 17
 
 struct ipa_wdi_intf_info {
 	char netdev_name[IPA_RESOURCE_NAME_MAX];
@@ -77,6 +78,9 @@ struct ipa_wdi_opt_dpath_info {
 	atomic_t is_ctrl_cb_registered;
 	void *priv;
 	int ipa_ep_idx_tx, ipa_ep_idx_rx;
+	u8 bank_id;
+	u8 vdev_id;
+	u8 txpt_classfy_info_idx;
 	u32 ipa_pm_hdl;
 	u32 ipa_pm_hdl_ctrl;
 	atomic_t num_ctrl_pkts;
@@ -1332,19 +1336,6 @@ int ipa_wdi_opt_dpath_rsrv_filter_req(
 		return -EPERM;
 	}
 
-	IPADBG("ep_tx = %d\n", opt_dpath_info[0].ipa_ep_idx_tx);
-	IPADBG("ep_rx = %d\n", opt_dpath_info[0].ipa_ep_idx_rx);
-	IPA_EVENT_LOG("rsrv_filter_req: ep_tx = %d, ep_rx = %d\n",
-		opt_dpath_info[0].ipa_ep_idx_tx,
-		opt_dpath_info[0].ipa_ep_idx_rx);
-
-	set_wlan_ep_req.dest_wlan_endp_id = opt_dpath_info[0].ipa_ep_idx_tx;
-	set_wlan_ep_req.src_wlan_endp_id = opt_dpath_info[0].ipa_ep_idx_rx;
-	set_wlan_ep_req.dest_apps_endp_id = ipa_get_ep_mapping(IPA_CLIENT_APPS_LAN_CONS);
-	set_wlan_ep_req.hdr_len = ((opt_dpath_info[0].hdr_len) ?
-			opt_dpath_info[0].hdr_len :
-			ETH_HLEN);
-
 	ret = ipa_pm_activate_sync(opt_dpath_info[0].ipa_pm_hdl);
 	if (ret) {
 		IPA_WDI_DBG("fail to activate ipa pm\n");
@@ -1354,8 +1345,6 @@ int ipa_wdi_opt_dpath_rsrv_filter_req(
 		return -EFAULT;
 	}
 
-	ipa3_qmi_send_wdi_opt_dpath_ep_info(&set_wlan_ep_req);
-
 	rsrv_filter_req.num_filters = req->num_filters;
 	rsrv_filter_req.rsrv_timeout = req->timeout_val_ms;
 	ret =
@@ -1363,6 +1352,29 @@ int ipa_wdi_opt_dpath_rsrv_filter_req(
 			opt_dpath_info[0].priv, &rsrv_filter_req);
 
 	if (!ret) {
+
+		IPADBG("ep_tx = %d\n", opt_dpath_info[0].ipa_ep_idx_tx);
+		IPADBG("ep_rx = %d\n", opt_dpath_info[0].ipa_ep_idx_rx);
+		IPA_EVENT_LOG("rsrv_filter_req: ep_tx = %d, ep_rx = %d\n",
+			opt_dpath_info[0].ipa_ep_idx_tx,
+			opt_dpath_info[0].ipa_ep_idx_rx);
+
+		set_wlan_ep_req.dest_wlan_endp_id = opt_dpath_info[0].ipa_ep_idx_tx;
+		set_wlan_ep_req.src_wlan_endp_id = opt_dpath_info[0].ipa_ep_idx_rx;
+		set_wlan_ep_req.dest_apps_endp_id = ipa_get_ep_mapping(IPA_CLIENT_APPS_LAN_CONS);
+		set_wlan_ep_req.hdr_len = ((opt_dpath_info[0].hdr_len) ?
+				opt_dpath_info[0].hdr_len :
+				ETH_HLEN);
+		if (ipa_wdi_ctx_list[0]->wdi_version >= IPA_WDI_5) {
+			set_wlan_ep_req.wlan_cookie_lsb_valid = true;
+			set_wlan_ep_req.wlan_cookie_lsb = (opt_dpath_info[0].txpt_classfy_info_idx) |
+				(WLAN_COOKIE_PROTOCOL_UDP << 8) | (opt_dpath_info[0].bank_id << 16);
+			IPA_WDI_DBG("WLAN Cookie: 0x%x\n", set_wlan_ep_req.wlan_cookie_lsb);
+			IPA_EVENT_LOG("WLAN Cookie: 0x%x\n", set_wlan_ep_req.wlan_cookie_lsb);
+		}
+
+		ipa3_qmi_send_wdi_opt_dpath_ep_info(&set_wlan_ep_req);
+
 		atomic_set(&opt_dpath_info[0].rsrv_req, 1);
 		opt_dpath_info[0].q6_rtng_table_index =
 			req->q6_rtng_table_index;
@@ -1958,6 +1970,73 @@ int ipa_wdi_opt_dpath_disable_clk_per_inst(ipa_wdi_hdl_t hdl)
 }
 EXPORT_SYMBOL(ipa_wdi_opt_dpath_disable_clk_per_inst);
 
+int ipa_wdi_update_bank_id(ipa_wdi_hdl_t hdl, u8 bank_id)
+{
+
+	if (hdl < 0 || hdl >=IPA_WDI_INST_MAX) {
+		IPA_WDI_ERR("Invalid handle =%d\n", hdl);
+		return -EINVAL;
+	}
+
+	if (!ipa_wdi_ctx_list[hdl]) {
+		IPA_WDI_ERR("wdi ctx is not initialized\n");
+		return -EPERM;
+	}
+
+	if (ipa_wdi_ctx_list[hdl]->wdi_version >= IPA_WDI_1 &&
+		ipa_wdi_ctx_list[hdl]->wdi_version < IPA_WDI_5 &&
+		hdl > 0) {
+		IPA_WDI_ERR("ipa_wdi_update_bank_id not supported for WDI ver = %d\n",
+					ipa_wdi_ctx_list[hdl]->wdi_version);
+		return -EPERM;
+	}
+
+	IPA_WDI_DBG("Instance: %d, Bank id: %d\n",
+		hdl, bank_id);
+
+	mutex_lock(&ipa_wdi_ctx_list[hdl]->lock);
+	opt_dpath_info[hdl].bank_id = bank_id;
+	mutex_unlock(&ipa_wdi_ctx_list[hdl]->lock);
+
+	return 0;
+}
+EXPORT_SYMBOL(ipa_wdi_update_bank_id);
+
+int ipa_wdi_update_txpt_classfy_info_idx(ipa_wdi_hdl_t hdl,
+	u8 vdev_id, u8 txpt_classfy_info_idx)
+{
+
+	if (hdl < 0 || hdl >=IPA_WDI_INST_MAX) {
+		IPA_WDI_ERR("Invalid handle =%d\n", hdl);
+		return -EINVAL;
+	}
+
+	if (!ipa_wdi_ctx_list[hdl]) {
+		IPA_WDI_ERR("wdi ctx is not initialized\n");
+		return -EPERM;
+	}
+
+	if (ipa_wdi_ctx_list[hdl]->wdi_version >= IPA_WDI_1 &&
+		ipa_wdi_ctx_list[hdl]->wdi_version < IPA_WDI_5 &&
+		hdl > 0) {
+		IPA_WDI_ERR("TXPt classfy info idx not supported for WDI ver = %d\n",
+					ipa_wdi_ctx_list[hdl]->wdi_version);
+		return -EPERM;
+	}
+
+	IPA_WDI_DBG("Instance: %d, vdev id: %d, TXPt classfy info idx: %d\n",
+		hdl, vdev_id, txpt_classfy_info_idx);
+
+	mutex_lock(&ipa_wdi_ctx_list[hdl]->lock);
+	opt_dpath_info[hdl].vdev_id = vdev_id;
+	opt_dpath_info[hdl].txpt_classfy_info_idx = txpt_classfy_info_idx;
+	mutex_unlock(&ipa_wdi_ctx_list[hdl]->lock);
+
+	return 0;
+}
+EXPORT_SYMBOL(ipa_wdi_update_txpt_classfy_info_idx);
+
+
 /**
  * clean up WDI IPA offload data path
  *
@@ -2001,8 +2080,10 @@ int ipa_wdi_cleanup_per_inst(ipa_wdi_hdl_t hdl)
 	mutex_destroy(&ipa_wdi_ctx_list[hdl]->lock);
 	mutex_destroy(&ipa_wdi_ctx_list[hdl]->clk_lock);
 	kfree(ipa_wdi_ctx_list[hdl]);
-	opt_dpath_info[0].ipa_ep_idx_rx = 0;
-	opt_dpath_info[0].ipa_ep_idx_tx = 0;
+	opt_dpath_info[hdl].ipa_ep_idx_rx = 0;
+	opt_dpath_info[hdl].ipa_ep_idx_tx = 0;
+	opt_dpath_info[hdl].vdev_id = 0;
+	opt_dpath_info[hdl].txpt_classfy_info_idx = 0;
 	ipa_wdi_ctx_list[hdl] = NULL;
 	return 0;
 }

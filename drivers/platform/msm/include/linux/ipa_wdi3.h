@@ -591,6 +591,19 @@ bool ipa_wdi_is_tx1_used(void);
  */
 bool ipa_wdi_opt_dpath_ctrl_enabled(ipa_wdi_hdl_t hdl);
 
+/** ipa_wdi_update_bank_id - update bank id information.
+ *
+ * @Return 0 on success, negative on failure
+ */
+int ipa_wdi_update_bank_id(ipa_wdi_hdl_t hdl, u8 bank_id);
+
+/** ipa_wdi_update_txpt_classfy_info_idx - update txpt information.
+ *
+ * @Return 0 on success, negative on failure
+ */
+int ipa_wdi_update_txpt_classfy_info_idx(ipa_wdi_hdl_t hdl,
+	u8 vdev_id, u8 txpt_classfy_info_idx);
+
 /**
  * ipa_wdi_init_per_inst - Client should call this function to
  * init WDI IPA offload data path
@@ -912,7 +925,7 @@ static inline int ipa_wdi_is_tx1_used(void)
 	return -EPERM;
 }
 
-bool ipa_wdi_opt_dpath_ctrl_enabled(ipa_wdi_hdl_t hdl)
+static bool ipa_wdi_opt_dpath_ctrl_enabled(ipa_wdi_hdl_t hdl)
 {
 	return -EPERM;
 }
@@ -935,6 +948,11 @@ static inline int ipa_wdi_reg_intf(
 
 static inline int ipa_wdi_reg_intf_per_inst(
 	struct ipa_wdi_reg_intf_in_params *in)
+{
+	return -EPERM;
+}
+
+static inline int ipa_wdi_update_bank_id(ipa_wdi_hdl_t hdl, u8 bank_id)
 {
 	return -EPERM;
 }
