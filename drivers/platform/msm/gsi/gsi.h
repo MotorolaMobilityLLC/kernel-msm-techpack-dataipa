@@ -222,6 +222,7 @@ enum gsi_evt_ring_elem_size {
 	GSI_EVT_RING_RE_SIZE_8B = 8,
 	GSI_EVT_RING_RE_SIZE_16B = 16,
 	GSI_EVT_RING_RE_SIZE_32B = 32,
+	GSI_EVT_RING_RE_SIZE_64B = 64,
 };
 
 /**
