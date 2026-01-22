@@ -684,6 +684,14 @@ enum ipa_client_type {
 	((client) == IPA_CLIENT_ODU_EMB_CONS || \
 	(client) == IPA_CLIENT_ODU_TETH_CONS)
 
+#define IPA_CLIENT_IS_OOB_STATS(client) \
+	(IPA_CLIENT_IS_WAN_CONS(client) || \
+	IPA_CLIENT_IS_USB_CONS(client) || \
+	IPA_CLIENT_IS_WLAN_CONS(client) || \
+	IPA_CLIENT_IS_LOW_LAT_CONS(client) || \
+	(client) == IPA_CLIENT_APPS_WAN_LOW_LAT_DATA_CONS || \
+	(client) == IPA_CLIENT_ODL_DPL_CONS)
+
 #define IPA_CLIENT_IS_Q6_CONS(client) \
 	((client) == IPA_CLIENT_Q6_LAN_CONS || \
 	(client) == IPA_CLIENT_Q6_WAN_CONS || \
