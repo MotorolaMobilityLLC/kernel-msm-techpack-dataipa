@@ -9963,9 +9963,8 @@ static int ipa3_pre_init(const struct ipa3_plat_drv_res *resource_p,
 	 */
 
 	/* proxy vote for modem is added in ipa3_post_init() phase */
-	// if (ipa3_ctx->ipa_hw_type != IPA_HW_v4_0)
-	// 	ipa3_proxy_clk_unvote();
-	//chirag: Temp change removing proxy clk unvote
+	if (ipa3_ctx->ipa_hw_type != IPA_HW_v4_0)
+		ipa3_proxy_clk_unvote();
 
 	/* Create the dummy netdev for LAN RX NAPI*/
 	ipa3_enable_napi_netdev();
