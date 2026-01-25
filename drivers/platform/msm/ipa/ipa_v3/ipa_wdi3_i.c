@@ -111,7 +111,16 @@ static int ipa3_setup_wdi3_gsi_channel(u8 is_smmu_enabled,
 	}
 	IPADBG("client=%d smmu_cb_type = %d, dir %d\n", ep->client, cb_type, dir);
 
-	if (ipa3_ctx->ipa_hw_type >= IPA_HW_v4_9) {
+	if (ipa3_ctx->ipa_hw_type >= IPA_HW_v7_0 &&
+		ipa_get_wdi_version() == IPA_WDI_5) {
+		gsi_evt_ring_props.intr = GSI_INTR_MSI;
+		/* 64 (for Tx) and 8 (for Rx) */
+		if ((dir == IPA_WDI3_TX_DIR) || (dir == IPA_WDI3_TX1_DIR) ||
+			(dir == IPA_WDI3_TX2_DIR))
+			gsi_evt_ring_props.re_size = GSI_EVT_RING_RE_SIZE_64B;
+		else
+			gsi_evt_ring_props.re_size = GSI_EVT_RING_RE_SIZE_8B;
+	} else if (ipa3_ctx->ipa_hw_type >= IPA_HW_v4_9) {
 		gsi_evt_ring_props.intr = GSI_INTR_MSI;
 		/* 32 (for Tx) and 8 (for Rx) */
 		if ((dir == IPA_WDI3_TX_DIR) || (dir == IPA_WDI3_TX1_DIR) ||
