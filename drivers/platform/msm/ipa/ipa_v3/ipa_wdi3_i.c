@@ -223,10 +223,11 @@ static int ipa3_setup_wdi3_gsi_channel(u8 is_smmu_enabled,
 
 	if (ipa3_ctx->ipa_hw_type >= IPA_HW_v4_9) {
 		/* 32 (for Tx) and 64 (for Rx) */
-		if ((dir == IPA_WDI3_TX_DIR) || (dir == IPA_WDI3_TX1_DIR) ||
-			(dir == IPA_WDI3_TX2_DIR))
-			gsi_channel_props.re_size = GSI_CHAN_RE_SIZE_32B;
-		else {
+		if ((dir == IPA_WDI3_TX_DIR) || (dir == IPA_WDI3_TX1_DIR) || (dir == IPA_WDI3_TX2_DIR)) {
+				gsi_channel_props.re_size = GSI_CHAN_RE_SIZE_32B;
+				if (ipa3_ctx->ipa_hw_type >= IPA_HW_v7_0)
+					gsi_channel_props.gsi_stats_en = 1;
+		} else {
 			if (gsi_channel_props.prot == GSI_CHAN_PROT_WDI3_V2 ||
 			    gsi_channel_props.prot == GSI_CHAN_PROT_WDI5)
 				gsi_channel_props.re_size =
