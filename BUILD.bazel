@@ -1,6 +1,10 @@
 load(":define_modules.bzl", "define_modules")
 load("//build/kernel/kleaf:kernel.bzl", "ddk_headers")
 
+define_modules("art16k", "consolidate")
+
+define_modules("art16k", "perf")
+
 define_modules("art", "consolidate")
 
 define_modules("art", "perf")
