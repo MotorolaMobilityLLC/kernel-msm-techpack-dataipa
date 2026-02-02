@@ -229,4 +229,9 @@ struct ipa_test_mem_partition {
 	uint32_t apps_fltrt_empty_tbl_ofst;
 	uint32_t apps_fltrt_empty_tbl_size;
 };
+
+int register_lan_interface(void);
+int register_wlan_interface(void);
+int register_wan_interface(void);
+
 #endif /* _IPA_TEST_MODULE_H_ */

@@ -1237,7 +1237,7 @@ fail_alloc_channel:
 }
 
 
-int ipa3_connect_gsi_wdi_pipe(struct ipa_wdi_in_params *in,
+static int ipa3_connect_gsi_wdi_pipe(struct ipa_wdi_in_params *in,
 	struct ipa_wdi_out_params *out)
 {
 	u32 len;
@@ -2866,7 +2866,7 @@ uc_timeout:
 }
 EXPORT_SYMBOL(ipa_resume_wdi_pipe);
 
-int ipa3_suspend_gsi_wdi_pipe(u32 clnt_hdl)
+static int ipa3_suspend_gsi_wdi_pipe(u32 clnt_hdl)
 {
 	int ipa_ep_idx;
 	struct ipa3_ep_context *ep;

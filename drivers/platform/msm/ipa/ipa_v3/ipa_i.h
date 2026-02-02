@@ -3368,6 +3368,12 @@ int ipa3_resume_gsi_wdi_pipe(u32 clnt_hdl);
 int ipa3_get_wdi_gsi_stats(struct ipa_uc_dbg_ring_stats *stats);
 int ipa3_get_wdi3_gsi_stats(struct ipa_uc_dbg_ring_stats *stats);
 int ipa3_get_usb_gsi_stats(struct ipa_uc_dbg_ring_stats *stats);
+int ipa_usb_init_teth_prot(enum ipa_usb_teth_prot teth_prot,
+			   struct ipa_usb_teth_params *teth_params,
+			   int (*ipa_usb_notify_cb)(enum ipa_usb_notify_event,
+			   void *),
+			   void *user_data);
+
 bool ipa_usb_is_teth_prot_connected(enum ipa_usb_teth_prot usb_teth_prot);
 int ipa3_get_aqc_gsi_stats(struct ipa_uc_dbg_ring_stats *stats);
 int ipa3_get_rtk_gsi_stats(struct ipa_uc_dbg_ring_stats *stats);
@@ -3429,6 +3435,8 @@ u32 ipa3_ctx_get_num_pipes(void);
 
 void ipa3_proxy_clk_vote(bool is_ssr);
 void ipa3_proxy_clk_unvote(void);
+
+enum ipa_transport_type ipa3_get_transport_type(void);
 
 bool ipa3_is_client_handle_valid(u32 clnt_hdl);
 
@@ -3804,10 +3812,12 @@ void ipa_pc_qmp_enable(void);
 u32 ipa3_get_r_rev_version(void);
 void ipa3_notify_clients_registered(void);
 #if defined(CONFIG_IPA3_REGDUMP)
+void ipa_reg_save_rsrc_cnts_test_bus(void);
 int ipa_reg_save_init(u32 value);
 void ipa_save_registers(void);
 void ipa_save_gsi_ver(void);
 #else
+static inline void ipa_reg_save_rsrc_cnts_test_bus(void) { return ; };
 static inline int ipa_reg_save_init(u32 value) { return 0; }
 static inline void ipa_save_registers(void) {};
 static inline void ipa_save_gsi_ver(void) {};
@@ -3997,4 +4007,7 @@ int ipa3_update_apps_per_stats(enum ipa_per_stats_type_e stats_type, uint32_t da
 /* Periodic stats update */
 int ipa3_update_client_holb_per_stats(enum ipa_per_stats_type_e stats_type, uint32_t data);
 int ipa3_update_dma_per_stats(enum ipa_per_stats_type_e stats_type, uint32_t data);
+
+int ipa3_nat_cleanup_cmd(void);
+
 #endif /* _IPA3_I_H_ */

@@ -1171,7 +1171,7 @@ static int ipa_flt_gen_hw_rule_ipav7_0(struct ipahal_flt_rule_gen_params *params
 	return 0;
 }
 
-int ipa_flt_gen_hw_frag_rule_extra(u16 *en_rule,
+static int ipa_flt_gen_hw_frag_rule_extra(u16 *en_rule,
 	const struct ipa_rule_attrib *attrib,
 	u8 **extra)
 {
@@ -1179,7 +1179,7 @@ int ipa_flt_gen_hw_frag_rule_extra(u16 *en_rule,
 }
 
 
-int ipa_flt_gen_hw_frag_rule_extra_ipav6_0(u16 *en_rule,
+static int ipa_flt_gen_hw_frag_rule_extra_ipav6_0(u16 *en_rule,
 	const struct ipa_rule_attrib *attrib,
 	u8 **extra)
 {

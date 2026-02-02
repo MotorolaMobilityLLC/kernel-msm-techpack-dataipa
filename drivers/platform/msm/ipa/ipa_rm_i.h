@@ -142,6 +142,27 @@ void delayed_release_work_func(struct work_struct *work);
 int ipa_rm_add_dependency_from_ioctl(enum ipa_rm_resource_name resource_name,
 	enum ipa_rm_resource_name depends_on_name);
 
+int ipa_rm_add_dependency_sync_from_ioctl(
+	enum ipa_rm_resource_name resource_name,
+	enum ipa_rm_resource_name depends_on_nam);
+
+int ipa_usb_xdci_connect(struct ipa_usb_xdci_chan_params *ul_chan_params,
+			 struct ipa_usb_xdci_chan_params *dl_chan_params,
+			 struct ipa_req_chan_out_params *ul_out_params,
+			 struct ipa_req_chan_out_params *dl_out_params,
+			 struct ipa_usb_xdci_connect_params *connect_params);
+
+int ipa_usb_xdci_disconnect(u32 ul_clnt_hdl, u32 dl_clnt_hdl,
+			    enum ipa_usb_teth_prot teth_prot);
+
+int ipa_usb_deinit_teth_prot(enum ipa_usb_teth_prot teth_prot);
+
+int ipa_usb_xdci_suspend(u32 ul_clnt_hdl, u32 dl_clnt_hdl,
+	enum ipa_usb_teth_prot teth_prot, bool with_remote_wakeup);
+
+int ipa_usb_xdci_resume(u32 ul_clnt_hdl, u32 dl_clnt_hdl,
+	enum ipa_usb_teth_prot teth_prot);
+
 int ipa_rm_delete_dependency_from_ioctl(enum ipa_rm_resource_name resource_name,
 	enum ipa_rm_resource_name depends_on_name);
 
