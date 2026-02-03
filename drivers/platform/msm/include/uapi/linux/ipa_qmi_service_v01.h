@@ -2928,9 +2928,14 @@ struct ipa_wlan_opt_dp_set_wlan_ctrl_ready_resp_msg_v01 {
 	 * described in the error codes section of each message definition.
 	 */
 
-	/* Mandatory */
-	/*  Q6 routing table index */
-	__u32 q6_rtng_table_index;
+	/* Optional */
+	/*	Q6 routing table index */
+	uint8_t q6_rtng_table_index_valid;
+	/**< Must be set to true if q6_rtng_table_index is being passed */
+	uint32_t q6_rtng_table_index;
+	/**<   Q6 routing table index
+	   */
+
 };
 #define IPA_WLAN_OPT_DP_SET_WLAN_CTRL_READY_RESP_MSG_V01_MAX_MSG_LEN 14
 

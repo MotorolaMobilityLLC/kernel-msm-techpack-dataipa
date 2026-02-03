@@ -1919,9 +1919,14 @@ int ipa3_handle_ipa_wlan_opt_dp_set_wlan_ctrl_ready_req (
 	IPAWANDBG("QMI_IPA_WLAN_OPT_DATAPATH_SET_WLAN_CTRL_READY_RESP_V01 received\n");
 
 	if (q6_rtng_table_index != NULL) {
-		*q6_rtng_table_index = resp.q6_rtng_table_index;
-		IPAWANDBG("rt_tbl_idx = %x\n", resp.q6_rtng_table_index);
-		IPA_EVENT_LOG("rt_tbl_idx = %x\n", resp.q6_rtng_table_index);
+		*q6_rtng_table_index = (resp.q6_rtng_table_index_valid) ?
+			resp.q6_rtng_table_index : 0;
+		IPAWANDBG("rt_tbl_idx_valid = %d, rt_tbl_idx = %x\n",
+			resp.q6_rtng_table_index_valid,
+			resp.q6_rtng_table_index);
+		IPA_EVENT_LOG("rt_tbl_idx_valid = %d, rt_tbl_idx = %x\n",
+			resp.q6_rtng_table_index_valid,
+			resp.q6_rtng_table_index);
 	}
 
 	return ipa3_check_qmi_response(rc,

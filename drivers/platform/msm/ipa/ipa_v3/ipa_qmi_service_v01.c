@@ -6123,11 +6123,21 @@ struct qmi_elem_info ipa_wlan_opt_dp_set_wlan_ctrl_ready_resp_msg_data_v01_ei[] 
 		.ei_array      = qmi_response_type_v01_ei,
 	},
 	{
+		.data_type	= QMI_OPT_FLAG,
+		.elem_len	= 1,
+		.elem_size	= sizeof(uint8_t),
+		.array_type	= NO_ARRAY,
+		.tlv_type	= 0x10,
+		.offset		= offsetof(
+			struct ipa_wlan_opt_dp_set_wlan_ctrl_ready_resp_msg_v01,
+			q6_rtng_table_index_valid),
+	},
+	{
 		.data_type      = QMI_UNSIGNED_4_BYTE,
 		.elem_len       = 1,
 		.elem_size      = sizeof(uint32_t),
 		.array_type     = NO_ARRAY,
-		.tlv_type       = 0x03,
+		.tlv_type       = 0x10,
 		.offset         = offsetof(
 			struct ipa_wlan_opt_dp_set_wlan_ctrl_ready_resp_msg_v01,
 			q6_rtng_table_index)
