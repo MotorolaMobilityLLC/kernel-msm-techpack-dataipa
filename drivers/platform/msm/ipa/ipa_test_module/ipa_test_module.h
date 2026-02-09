@@ -1,8 +1,8 @@
-// SPDX-License-Identifier: GPL-2.0-only WITH Linux-syscall-note
 /*
-* Copyright (c) 2017-2018,2020-2021, The Linux Foundation. All rights reserved.
-* Copyright (c) 2022-2025 Qualcomm Innovation Center, Inc. All rights reserved.
-*/
+ * Copyright (c) 2017-2018,2020-2021, The Linux Foundation. All rights reserved.
+ * Copyright (c) Qualcomm Technologies, Inc. and/or its subsidiaries.
+ * SPDX-License-Identifier: GPL-2.0-only
+ */
 
 #ifndef _IPA_TEST_MODULE_H_
 #define _IPA_TEST_MODULE_H_
