@@ -1961,7 +1961,7 @@ static int ipa_fltrt_generate_hw_rule_bdy_ip4(u16 *en_rule,
 		}
 	}
 
-	if (attrib->attrib_mask & IPA_FLT_PROTOCOL) {
+	if (ipahal_ctx->hw_type < IPA_HW_v7_0 && attrib->attrib_mask & IPA_FLT_PROTOCOL) {
 		*en_rule |= IPA_GET_RULE_EQ_BIT_PTRN(IPA_PROTOCOL_EQ);
 		extra = ipa_write_8(attrib->u.v4.protocol, extra);
 	}
@@ -2320,8 +2320,13 @@ static int ipa_fltrt_generate_hw_rule_bdy_ip4(u16 *en_rule,
 		ihl_ofst_rng16++;
 	}
 
+	if (ipahal_ctx->hw_type >= IPA_HW_v7_0 &&attrib->attrib_mask & IPA_FLT_PROTOCOL) {
+		*en_rule |= IPA_GET_RULE_EQ_BIT_PTRN(IPA_PROTOCOL_EQ);
+		extra = ipa_write_8(attrib->u.v4.protocol, extra);
+	}
+
 	if (attrib->attrib_mask & IPA_FLT_FRAGMENT) {
-		ipa_fltrt_generate_hw_rule_bdy_frag(en_rule, attrib, extra_wrds);
+		ipa_fltrt_generate_hw_rule_bdy_frag(en_rule, attrib, &extra);
 		*en_rule |= IPA_GET_RULE_EQ_BIT_PTRN(IPA_IS_FRAG);
 	}
 
@@ -2363,12 +2368,12 @@ static int ipa_fltrt_generate_hw_rule_bdy_ip6(u16 *en_rule,
 			extra = ipa_write_8(0, extra);
 	}
 
-	if (attrib->attrib_mask & IPA_FLT_NEXT_HDR) {
+	if (ipahal_ctx->hw_type < IPA_HW_v7_0 && attrib->attrib_mask & IPA_FLT_NEXT_HDR) {
 		*en_rule |= IPA_GET_RULE_EQ_BIT_PTRN(IPA_PROTOCOL_EQ);
 		extra = ipa_write_8(attrib->u.v6.next_hdr, extra);
 	}
 
-	if (attrib->ext_attrib_mask & IPA_FLT_EXT_NEXT_HDR) {
+	if (ipahal_ctx->hw_type < IPA_HW_v7_0 && attrib->ext_attrib_mask & IPA_FLT_EXT_NEXT_HDR) {
 		if (IPA_IS_RAN_OUT_OF_EQ(ipa3_0_ihl_ofst_meq32, ihl_ofst_meq32)) {
 			IPAHAL_ERR("ran out of ihl_meq32 eq\n");
 			goto err;
@@ -2472,6 +2477,22 @@ static int ipa_fltrt_generate_hw_rule_bdy_ip6(u16 *en_rule,
 	if (ipa_fltrt_generate_vlan_hw_rule_bdy(en_rule, attrib, &ofst_meq32,
 		&extra, &rest))
 		goto err;
+
+	if (ipahal_ctx->hw_type >= IPA_HW_v7_0 && attrib->ext_attrib_mask & IPA_FLT_EXT_NEXT_HDR) {
+		if (IPA_IS_RAN_OUT_OF_EQ(ipa3_0_ihl_ofst_meq32, ihl_ofst_meq32)) {
+			IPAHAL_ERR("ran out of ihl_meq32 eq\n");
+			goto err;
+		}
+
+		*en_rule |= IPA_GET_RULE_EQ_BIT_PTRN(
+			ipa3_0_ihl_ofst_meq32[ihl_ofst_meq32]);
+		/* 6 => offset of "next header" in IPv6 header */
+		extra = ipa_write_8(IHL_EQ_OFFSET_FROM_L3(6), extra);
+		rest = ipa_write_32(0xFF000000, rest);
+		rest = ipa_write_32(attrib->u.v6.next_hdr << 24, rest);
+		extra = ipa_write_8(attrib->u.v6.next_hdr, extra);
+		ihl_ofst_meq32++;
+	}
 
 	if (attrib->attrib_mask & IPA_FLT_TYPE) {
 		if (IPA_IS_RAN_OUT_OF_EQ(ipa3_0_ihl_ofst_meq32,
@@ -2852,8 +2873,14 @@ static int ipa_fltrt_generate_hw_rule_bdy_ip6(u16 *en_rule,
 		rest = ipa_write_32(attrib->u.v6.flow_label & 0xFFFFF,
 			rest);
 	}
+
+	if (ipahal_ctx->hw_type >= IPA_HW_v7_0 && attrib->attrib_mask & IPA_FLT_NEXT_HDR) {
+		*en_rule |= IPA_GET_RULE_EQ_BIT_PTRN(IPA_PROTOCOL_EQ);
+		extra = ipa_write_8(attrib->u.v6.next_hdr, extra);
+	}
+
 	if (attrib->attrib_mask & IPA_FLT_FRAGMENT) {
-		ipa_fltrt_generate_hw_rule_bdy_frag(en_rule, attrib, extra_wrds);
+		ipa_fltrt_generate_hw_rule_bdy_frag(en_rule, attrib, &extra);
 		*en_rule |= IPA_GET_RULE_EQ_BIT_PTRN(IPA_IS_FRAG);
 	}
 
@@ -3847,7 +3874,7 @@ static int ipa_fltrt_generate_hw_rule_bdy_from_eq_7_0(const struct ipa_ipfltri_r
 	large_params = *rule_start + lines_to_large_params * IPA3_0_HW_TBL_HDR_WIDTH;
 
 	for (i = 0; i < num_offset_meq_128; i++) {
-		extra_words = ipa_write_8(attrib->offset_meq_128[0].offset, extra_words);
+		extra_words = ipa_write_8(attrib->offset_meq_128[i].offset, extra_words);
 		for (j = 0; j < 8; j++) {
 			ipa_write_8(attrib->offset_meq_128[i].mask[j], large_params + j);
 			ipa_write_8(attrib->offset_meq_128[i].value[j], large_params + 8 + j);
@@ -5134,8 +5161,6 @@ static int ipa_fltrt_parse_hw_rule_eq_v7_0(u8 *addr, u32 header_size,
 		atrb->tos_eq = *extra_words++;
 	if (IPA_IS_RULE_EQ_VALID(IPA_IS_PURE_ACK) && atrb->tos_eq_present)
 		atrb->tos_eq = 0;
-	if (atrb->protocol_eq_present)
-		atrb->protocol_eq = *extra_words++;
 	if (atrb->tc_eq_present)
 		IPAHAL_ERR("TC_EQ is not supported, but present in the attrib!\n");
 
@@ -5232,7 +5257,10 @@ static int ipa_fltrt_parse_hw_rule_eq_v7_0(u8 *addr, u32 header_size,
 		large_params += 4;
 	}
 
-	if (ipahal_ctx->hw_type >= IPA_HW_v6_0 && atrb->ipv4_frag_eq_present)
+	if (atrb->protocol_eq_present)
+		atrb->protocol_eq = *extra_words++;
+
+	if (atrb->ipv4_frag_eq_present)
 		atrb->is_frag_encoding = *extra_words++;
 
 	IPAHAL_DBG_LOW("before rule alignment large_params=0x%pK\n", large_params);
