@@ -25,9 +25,11 @@
  * WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE
  * OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN
  * IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
- * 
- * Copyright (c) Qualcomm Technologies, Inc. and/or its subsidiaries.​
- * 
+ *
+ * Changes from Qualcomm Technologies, Inc. are provided under the following license:
+ * Copyright (c) Qualcomm Technologies, Inc. and/or its subsidiaries.
+ * SPDX-License-Identifier: BSD-3-Clause-Clear
+ *
  */
 #ifndef IPA_NAT_DRV_H
 #define IPA_NAT_DRV_H
@@ -392,4 +394,3 @@ int ipa_nat_switch_to(
 int ipa_nat_timestamp_flush(uint32_t tbl_hdl);
 
 #endif
-
