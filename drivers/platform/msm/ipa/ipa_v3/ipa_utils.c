@@ -6473,7 +6473,7 @@ static const struct ipa_ep_configuration ipa3_ep_mapping
 			IPA_TX_INSTANCE_NA },
 	[IPA_7_1][IPA_CLIENT_APPS_WAN_LOW_LAT_DATA_PROD] = {
 			true,   IPA_v7_1_GROUP_UL,
-			true,
+			false,
 			IPA_DPS_HPS_SEQ_TYPE_2ND_PKT_PROCESS_PASS_NO_DEC_UCP,
 			QMB_MASTER_SELECT_DDR,
 			{ 3 , 5 , 16, 24, IPA_EE_AP, GSI_SMART_PRE_FETCH, 7},
