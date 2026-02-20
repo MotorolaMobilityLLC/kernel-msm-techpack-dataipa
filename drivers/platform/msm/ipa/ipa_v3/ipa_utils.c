@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 /*
  * Copyright (c) 2012-2021, The Linux Foundation. All rights reserved.
- * Copyright (c) Qualcomm Technologies, Inc. and/or its subsidiaries.
+ * Copyright (c) 2022-2025 Qualcomm Innovation Center, Inc. All rights reserved.
  */
 
 #include <net/ip.h>
@@ -6324,7 +6324,21 @@ static const struct ipa_ep_configuration ipa3_ep_mapping
 			IPA_DPS_HPS_SEQ_TYPE_INVALID,
 			QMB_MASTER_SELECT_DDR,
 			{ 44, 38, 17, 32, IPA_EE_AP, GSI_SMART_PRE_FETCH, 3},
-			IPA_TX_INSTANCE_NA },
+			IPA_TX_INSTANCE_DL },
+	[IPA_7_0][IPA_CLIENT_WLAN2_CONS1]  = {
+			true, IPA_v7_0_GROUP_DL,
+			false,
+			IPA_DPS_HPS_SEQ_TYPE_INVALID,
+			QMB_MASTER_SELECT_DDR,
+			{ 45, 39, 17, 32, IPA_EE_AP, GSI_SMART_PRE_FETCH, 3},
+			IPA_TX_INSTANCE_DL },
+	[IPA_7_0][IPA_CLIENT_WLAN2_QOS_CONS]  = {
+			true, IPA_v7_0_GROUP_DL,
+			false,
+			IPA_DPS_HPS_SEQ_TYPE_INVALID,
+			QMB_MASTER_SELECT_DDR,
+			{ 45, 39, 17, 32, IPA_EE_AP, GSI_SMART_PRE_FETCH, 3},
+			IPA_TX_INSTANCE_DL },
 	[IPA_7_0][IPA_CLIENT_WLAN4_CONS] = {
 			true,   IPA_v7_0_GROUP_DL,
 			false,
@@ -6473,7 +6487,7 @@ static const struct ipa_ep_configuration ipa3_ep_mapping
 			IPA_TX_INSTANCE_NA },
 	[IPA_7_1][IPA_CLIENT_APPS_WAN_LOW_LAT_DATA_PROD] = {
 			true,   IPA_v7_1_GROUP_UL,
-			false,
+			true,
 			IPA_DPS_HPS_SEQ_TYPE_2ND_PKT_PROCESS_PASS_NO_DEC_UCP,
 			QMB_MASTER_SELECT_DDR,
 			{ 3 , 5 , 16, 24, IPA_EE_AP, GSI_SMART_PRE_FETCH, 7},
@@ -6745,12 +6759,20 @@ static const struct ipa_ep_configuration ipa3_ep_mapping
 			{ 23 , 14 , 5, 5, IPA_EE_AP, GSI_ESCAPE_BUF_ONLY, 0},
 			IPA_TX_INSTANCE_DL },
 
-	[IPA_7_1][IPA_CLIENT_TEST2_CONS] = { //IPA_CLIENT_APPS_WAN_LOW_LAT_DATA_CONS
+	[IPA_7_1][IPA_CLIENT_TEST2_CONS] = { //IPA_CLIENT_WLAN2_CONS
 			true,   IPA_v7_1_GROUP_DL,
 			false,
 			IPA_DPS_HPS_SEQ_TYPE_INVALID,
 			QMB_MASTER_SELECT_DDR,
-			{ 28 , 19 , 9, 9, IPA_EE_AP, GSI_SMART_PRE_FETCH, 7},
+			{ 25 , 16 , 17, 17, IPA_EE_AP, GSI_SMART_PRE_FETCH, 3},
+			IPA_TX_INSTANCE_DL },
+
+	[IPA_7_1][IPA_CLIENT_TEST3_CONS] = { //IPA_CLIENT_USB_CONS
+			true,   IPA_v7_1_GROUP_DL,
+			false,
+			IPA_DPS_HPS_SEQ_TYPE_INVALID,
+			QMB_MASTER_SELECT_DDR,
+			{ 24 , 15 , 17, 17, IPA_EE_AP, GSI_SMART_PRE_FETCH, 7},
 			IPA_TX_INSTANCE_DL },
 
 	// [IPA_7_1][IPA_CLIENT_TEST3_CONS] = {
@@ -6761,12 +6783,20 @@ static const struct ipa_ep_configuration ipa3_ep_mapping
 	// 		{ 30 , 21 , 9, 9, IPA_EE_AP, GSI_ESCAPE_BUF_ONLY, 0},
 	// 		IPA_TX_INSTANCE_UL },
 
-	[IPA_7_1][IPA_CLIENT_TEST4_CONS] = {
+	// [IPA_7_1][IPA_CLIENT_TEST4_CONS] = {
+	// 		true,   IPA_v7_1_GROUP_DL,
+	// 		false,
+	// 		IPA_DPS_HPS_SEQ_TYPE_INVALID,
+	// 		QMB_MASTER_SELECT_DDR,
+	// 		{ 21 , 12 , 17, 17, IPA_EE_AP, GSI_SMART_PRE_FETCH, 7},
+	// 		IPA_TX_INSTANCE_DL },
+
+	[IPA_7_1][IPA_CLIENT_TEST4_CONS] = { //IPA_CLIENT_USB_DPL_CONS
 			true,   IPA_v7_1_GROUP_DL,
 			false,
 			IPA_DPS_HPS_SEQ_TYPE_INVALID,
 			QMB_MASTER_SELECT_DDR,
-			{ 21 , 12 , 17, 17, IPA_EE_AP, GSI_SMART_PRE_FETCH, 7},
+			{ 22 , 13 , 5, 5, IPA_EE_AP, GSI_ESCAPE_BUF_ONLY, 0},
 			IPA_TX_INSTANCE_DL },
 };
 
@@ -7995,7 +8025,9 @@ static struct ipa3_mem_partition ipa_7_1_mem_part = {
 	.modem_ofst = 0x2E78,
 	.modem_size = 0xd48,
 	.nat_tbl_ofst = 0x3BC0,
-	.nat_tbl_size = 0x900,
+	.nat_tbl_size = 0x0,  //mike
+	.ct_tbl_ofst = 0x44c0, // chirag: need to confirm
+	.ct_tbl_size = 0x0, // chirag: need to confirm
 	.apps_v4_flt_hash_ofst = 0x2718,
 	.apps_v4_flt_hash_size = 0x0,
 	.apps_v4_flt_nhash_ofst = 0x2718,
@@ -9657,10 +9689,16 @@ int ipa3_cfg_ep(u32 clnt_hdl, const struct ipa_ep_cfg *ipa_ep_cfg)
 
 	if (ipa3_is_ulso_supported() &&
 		IPA_CLIENT_IS_PROD(ipa3_ctx->ep[clnt_hdl].client)) {
-		result = ipa3_cfg_ep_ulso(clnt_hdl,
-			&ipa_ep_cfg->ulso);
+		ipa3_cfg_ep_ulso(clnt_hdl,&ipa_ep_cfg->ulso);
+
 		if (result)
 			return result;
+	}
+
+	//For ULSO kernel tests
+	if (ipa3_ctx->ipa_hw_type >= IPA_HW_v7_0 && ipa3_ctx->ipa3_hw_mode == IPA_HW_MODE_TEST
+		&& ipa3_ctx->ep[clnt_hdl].client == IPA_CLIENT_TEST_CONS && ipa_ep_cfg->ulso.is_ulso_pipe) {
+		ipa_imm_cmd_modify_ip_packet_init_ex_ulso(clnt_hdl);
 	}
 
 	if (IPA_CLIENT_IS_PROD(ipa3_ctx->ep[clnt_hdl].client)) {
@@ -10194,6 +10232,10 @@ int ipa3_cfg_ep_ulso(u32 clnt_hdl, const struct ipa_ep_cfg_ulso *ep_ulso)
 		ep->cfg.ulso.ipid_min_max_idx);
 
 	IPA_ACTIVE_CLIENTS_DEC_EP(ipa3_get_client_mapping(clnt_hdl));
+
+	if (ipa3_ctx->ipa_hw_type >= IPA_HW_v7_0 && ep_ulso->is_ulso_pipe)
+		ipa_imm_cmd_modify_ip_packet_init_ex_ulso(clnt_hdl);
+	/* TODO: Set cmd->leading_header_size for the other ETH clients */
 
 	return 0;
 }

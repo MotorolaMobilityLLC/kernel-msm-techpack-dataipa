@@ -5997,6 +5997,46 @@ struct qmi_elem_info ipa_wlan_opt_dp_set_wlan_per_info_req_msg_data_v01_ei[] = {
 			hdr_info),
 	},
 	{
+		.data_type	= QMI_OPT_FLAG,
+		.elem_len	= 1,
+		.elem_size	= sizeof(uint8_t),
+		.array_type	= NO_ARRAY,
+		.tlv_type	= 0x10,
+		.offset		= offsetof(
+			struct ipa_wlan_opt_dp_set_wlan_per_info_req_msg_v01,
+			wlan_cookie_lsb_valid),
+	},
+	{
+		.data_type	= QMI_UNSIGNED_4_BYTE,
+		.elem_len	= 1,
+		.elem_size	= sizeof(uint32_t),
+		.array_type	= NO_ARRAY,
+		.tlv_type	= 0x10,
+		.offset		= offsetof(
+			struct ipa_wlan_opt_dp_set_wlan_per_info_req_msg_v01,
+			wlan_cookie_lsb),
+	},
+	{
+		.data_type	= QMI_OPT_FLAG,
+		.elem_len	= 1,
+		.elem_size	= sizeof(uint8_t),
+		.array_type	= NO_ARRAY,
+		.tlv_type	= 0x11,
+		.offset		= offsetof(
+			struct ipa_wlan_opt_dp_set_wlan_per_info_req_msg_v01,
+			wlan_cookie_msb_valid),
+	},
+	{
+		.data_type	= QMI_UNSIGNED_4_BYTE,
+		.elem_len	= 1,
+		.elem_size	= sizeof(uint32_t),
+		.array_type	= NO_ARRAY,
+		.tlv_type	= 0x11,
+		.offset		= offsetof(
+			struct ipa_wlan_opt_dp_set_wlan_per_info_req_msg_v01,
+			wlan_cookie_msb),
+	},
+	{
 		.data_type	= QMI_EOTI,
 		.array_type	= NO_ARRAY,
 		.tlv_type	= QMI_COMMON_TLV_TYPE,
@@ -6083,11 +6123,21 @@ struct qmi_elem_info ipa_wlan_opt_dp_set_wlan_ctrl_ready_resp_msg_data_v01_ei[] 
 		.ei_array      = qmi_response_type_v01_ei,
 	},
 	{
+		.data_type	= QMI_OPT_FLAG,
+		.elem_len	= 1,
+		.elem_size	= sizeof(uint8_t),
+		.array_type	= NO_ARRAY,
+		.tlv_type	= 0x10,
+		.offset		= offsetof(
+			struct ipa_wlan_opt_dp_set_wlan_ctrl_ready_resp_msg_v01,
+			q6_rtng_table_index_valid),
+	},
+	{
 		.data_type      = QMI_UNSIGNED_4_BYTE,
 		.elem_len       = 1,
 		.elem_size      = sizeof(uint32_t),
 		.array_type     = NO_ARRAY,
-		.tlv_type       = 0x03,
+		.tlv_type       = 0x10,
 		.offset         = offsetof(
 			struct ipa_wlan_opt_dp_set_wlan_ctrl_ready_resp_msg_v01,
 			q6_rtng_table_index)

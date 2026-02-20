@@ -1,8 +1,8 @@
-// SPDX-License-Identifier: GPL-2.0-only WITH Linux-syscall-note
 /*
-* Copyright (c) 2017-2018,2020-2021, The Linux Foundation. All rights reserved.
-* Copyright (c) 2022 Qualcomm Innovation Center, Inc. All rights reserved.
-*/
+ * Copyright (c) 2017-2018,2020-2021, The Linux Foundation. All rights reserved.
+ * Copyright (c) Qualcomm Technologies, Inc. and/or its subsidiaries.
+ * SPDX-License-Identifier: GPL-2.0-only
+ */
 
 #ifndef _IPA_TEST_MODULE_H_
 #define _IPA_TEST_MODULE_H_
@@ -167,6 +167,8 @@ struct ipa_test_mem_partition {
 	unsigned apps_hdr_proc_ctx_size_ddr;
 	unsigned nat_tbl_ofst;
 	unsigned nat_tbl_size;
+	unsigned ct_tbl_ofst;
+	unsigned ct_tbl_size;
 	unsigned modem_comp_decomp_ofst;
 	unsigned modem_comp_decomp_size;
 	unsigned modem_ofst;
@@ -217,5 +219,14 @@ struct ipa_test_mem_partition {
 
 	unsigned stats_drop_ofst;
 	unsigned stats_drop_size;
+	unsigned q6_stats_drop_ofst;
+	unsigned q6_stats_drop_size;
+	unsigned pre_sa_contexts_canary_ofst;
+	unsigned pre_sa_contexts_canary_size;
+	unsigned sa_contexts_ofst;
+	unsigned sa_contexts_size;
+
+	uint32_t apps_fltrt_empty_tbl_ofst;
+	uint32_t apps_fltrt_empty_tbl_size;
 };
 #endif /* _IPA_TEST_MODULE_H_ */

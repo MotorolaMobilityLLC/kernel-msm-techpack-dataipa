@@ -25,6 +25,11 @@
  * WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE
  * OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN
  * IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+ *
+ * Changes from Qualcomm Technologies, Inc. are provided under the following license:
+ * Copyright (c) Qualcomm Technologies, Inc. and/or its subsidiaries.
+ * SPDX-License-Identifier: BSD-3-Clause-Clear
+ *
  */
 
 #ifndef _TEST_BASE_H_
@@ -32,8 +37,10 @@
 
 #include <string>
 #include <vector>
+#include <cstdint> //needed for uint8_t
 
 #define DFLT_NAT_MEM_TYPE "HYBRID"
+#define DDR_NAT_MEM_TYPE "DDR"
 
 using namespace std;
 

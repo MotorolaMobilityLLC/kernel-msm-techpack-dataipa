@@ -2,8 +2,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 /*
  * Copyright (c) 2012-2021, The Linux Foundation. All rights reserved.
- *
- * Copyright (c) Qualcomm Technologies, Inc. and/or its subsidiaries.
+ * Copyright (c) 2021-2025 Qualcomm Innovation Center, Inc. All rights reserved.
  */
 #include <linux/ip.h>
 #include <linux/ipv6.h>
@@ -1914,13 +1913,14 @@ int ipa_setup_sys_pipe(struct ipa_sys_connect_params *sys_in, u32 *clnt_hdl)
 
 		const char* str = "";
 
+		/* IPA_COAL_QMAP_CFG register is not present for ipa hardware 6.0 version.*/
 		if (sys_in->client == IPA_CLIENT_APPS_WAN_COAL_CONS) {
 
 			str = "wan";
-
-			qmap_cfg.mux_id_byte_sel = IPA_QMAP_ID_BYTE;
-
-			ipahal_write_reg_fields(IPA_COAL_QMAP_CFG, &qmap_cfg);
+			if (ipa3_ctx->ipa_hw_type < IPA_HW_v6_0) {
+					qmap_cfg.mux_id_byte_sel = IPA_QMAP_ID_BYTE;
+					ipahal_write_reg_fields(IPA_COAL_QMAP_CFG, &qmap_cfg);
+			}
 
 			if (!sys_in->ext_ioctl_v2) {
 				sys_in->client = IPA_CLIENT_APPS_WAN_CONS;
@@ -2057,8 +2057,10 @@ int ipa_teardown_sys_pipe(u32 clnt_hdl)
 
 		delete_avail_tx_wrapper_list(ep);
 
-		if (ep->sys->napi_tx_enable)
+		if (ep->sys->napi_tx_enable) {
+			napi_disable(&ep->sys->napi_tx);
 			netif_napi_del(&ep->sys->napi_tx);
+		}
 	}
 
 	if(ep->client == IPA_CLIENT_APPS_WAN_LOW_LAT_DATA_CONS) {
@@ -2066,10 +2068,14 @@ int ipa_teardown_sys_pipe(u32 clnt_hdl)
 		netif_napi_del(&ep->sys->napi_rx);
 	}
 
+	if(ep->client == IPA_CLIENT_APPS_WAN_LOW_LAT_CONS && ep->sys)
+		tasklet_kill(&ep->sys->tasklet);
+
 	if ( ep->client == IPA_CLIENT_APPS_WAN_COAL_CONS ) {
 		stop_coalescing();
 		ipa3_force_close_coal(false, true);
 	}
+
 
 	/* channel stop might fail on timeout if IPA is busy */
 	for (i = 0; i < IPA_GSI_CHANNEL_STOP_MAX_RETRY; i++) {
@@ -6367,6 +6373,9 @@ int ipa3_sys_setup(struct ipa_sys_connect_params *sys_in,
 		ep->status.status_ep = ipa_ep_idx;
 	}
 
+	// Copy over ULSO config
+	ep->cfg.ulso = sys_in->ipa_ep_cfg.ulso;
+
 	result = ipa3_enable_data_path(ipa_ep_idx);
 	if (result) {
 		IPAERR("enable data path failed res=%d clnt=%d.\n",
@@ -6857,10 +6866,19 @@ alloc:
 	return va_addr;
 }
 
+static struct device* ipa_get_smmu_pdev(const enum ipa_client_type client)
+{
+	enum ipa_smmu_cb_type smmu_cb_type = ipa_get_client_smmu_cb_type(client);
+	struct ipa_smmu_cb_ctx *smmu_cb = ipa3_get_smmu_ctx(smmu_cb_type);
+
+	return smmu_cb->dev;
+}
+
 static int ipa_gsi_setup_event_ring(struct ipa3_ep_context *ep,
 	u32 ring_size, gfp_t mem_flag)
 {
 	struct gsi_evt_ring_props gsi_evt_ring_props;
+	struct device *smmu_pdev = ipa_get_smmu_pdev(ep->client);
 	dma_addr_t evt_dma_addr;
 	dma_addr_t evt_rp_dma_addr;
 	int result;
@@ -6877,7 +6895,7 @@ static int ipa_gsi_setup_event_ring(struct ipa3_ep_context *ep,
 	gsi_evt_ring_props.re_size = GSI_EVT_RING_RE_SIZE_16B;
 	gsi_evt_ring_props.ring_len = ring_size;
 	gsi_evt_ring_props.ring_base_vaddr =
-		ipa3_ring_alloc(ipa3_ctx->pdev, gsi_evt_ring_props.ring_len,
+		ipa3_ring_alloc(smmu_pdev, gsi_evt_ring_props.ring_len,
 		&evt_dma_addr, mem_flag);
 	gsi_evt_ring_props.ring_base_addr = evt_dma_addr;
 
@@ -6914,7 +6932,7 @@ static int ipa_gsi_setup_event_ring(struct ipa3_ep_context *ep,
 		gsi_evt_ring_props.int_modc);
 	if (ipa3_ctx->ipa_gpi_event_rp_ddr) {
 		gsi_evt_ring_props.rp_update_vaddr =
-			dma_alloc_coherent(ipa3_ctx->pdev,
+			dma_alloc_coherent(smmu_pdev,
 					   IPA_GSI_EVENT_RP_SIZE,
 					   &evt_rp_dma_addr, GFP_KERNEL);
 		if (!gsi_evt_ring_props.rp_update_vaddr) {
@@ -6947,7 +6965,7 @@ static int ipa_gsi_setup_event_ring(struct ipa3_ep_context *ep,
 
 fail_alloc_evt_ring:
 	if (gsi_evt_ring_props.rp_update_vaddr) {
-		dma_free_coherent(ipa3_ctx->pdev, IPA_GSI_EVENT_RP_SIZE,
+		dma_free_coherent(smmu_pdev, IPA_GSI_EVENT_RP_SIZE,
 				  gsi_evt_ring_props.rp_update_vaddr,
 				  evt_rp_dma_addr);
 		ep->gsi_mem_info.evt_ring_rp_addr = 0;
@@ -6955,7 +6973,7 @@ fail_alloc_evt_ring:
 	}
 fail_alloc_rp:
 	if (ep->gsi_mem_info.evt_ring_base_vaddr)
-		dma_free_coherent(ipa3_ctx->pdev, ep->gsi_mem_info.evt_ring_len,
+		dma_free_coherent(smmu_pdev, ep->gsi_mem_info.evt_ring_len,
 			ep->gsi_mem_info.evt_ring_base_vaddr,
 			ep->gsi_mem_info.evt_ring_base_addr);
 	IPAERR("Return with err: %d\n", result);
@@ -6969,6 +6987,7 @@ static int ipa_gsi_setup_transfer_ring(struct ipa3_ep_context *ep,
 	union __packed gsi_channel_scratch ch_scratch;
 	struct gsi_chan_props gsi_channel_props;
 	const struct ipa_gsi_ep_config *gsi_ep_info;
+	struct device *smmu_pdev = ipa_get_smmu_pdev(ep->client);
 	int result;
 
 	memset(&gsi_channel_props, 0, sizeof(gsi_channel_props));
@@ -7005,7 +7024,7 @@ static int ipa_gsi_setup_transfer_ring(struct ipa3_ep_context *ep,
 	gsi_channel_props.ring_len = ring_size;
 
 	gsi_channel_props.ring_base_vaddr =
-		ipa3_ring_alloc(ipa3_ctx->pdev, gsi_channel_props.ring_len,
+		ipa3_ring_alloc(smmu_pdev, gsi_channel_props.ring_len,
 			&dma_addr, mem_flag);
 	gsi_channel_props.ring_base_addr = dma_addr;
 
@@ -7050,6 +7069,10 @@ static int ipa_gsi_setup_transfer_ring(struct ipa3_ep_context *ep,
 		(ep->client == IPA_CLIENT_APPS_WAN_LOW_LAT_DATA_CONS)))
 		gsi_channel_props.cleanup_cb = free_rx_page;
 
+	if (ipa3_ctx->ipa_hw_type >= IPA_HW_v7_0)
+		if (IPA_CLIENT_IS_OOB_STATS(ep->client))
+			gsi_channel_props.gsi_stats_en = 1;
+
 	result = gsi_alloc_channel(&gsi_channel_props, ipa3_ctx->gsi_dev_hdl,
 		&ep->gsi_chan_hdl);
 	if (result != GSI_STATUS_SUCCESS) {
@@ -7086,7 +7109,7 @@ fail_write_channel_scratch:
 		WARN_ON(1);
 	}
 fail_alloc_channel:
-	dma_free_coherent(ipa3_ctx->pdev, ep->gsi_mem_info.chan_ring_len,
+	dma_free_coherent(smmu_pdev, ep->gsi_mem_info.chan_ring_len,
 			ep->gsi_mem_info.chan_ring_base_vaddr,
 			ep->gsi_mem_info.chan_ring_base_addr);
 fail_get_gsi_ep_info:

@@ -25,6 +25,10 @@
  * WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE
  * OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN
  * IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+ *
+ * Changes from Qualcomm Technologies, Inc. are provided under the following license:
+ * Copyright (c) Qualcomm Technologies, Inc. and/or its subsidiaries.​
+ * SPDX-License-Identifier: BSD-3-Clause-Clear
  */
 #if !defined(_IPA_NATI_MAP_H_)
 # define _IPA_NATI_MAP_H_
@@ -51,8 +55,12 @@ typedef enum
 	MAP_NUM_01 = 1,
 	MAP_NUM_02 = 2,
 	MAP_NUM_03 = 3,
+	MAP_NUM_04 = 4,
+	MAP_NUM_05 = 5,
+	MAP_NUM_06 = 6,
+	MAP_NUM_07 = 7,
 
-	MAP_NUM_99 = 4,
+	MAP_NUM_99 = 8,
 
 	MAP_NUM_MAX
 } ipa_which_map;
@@ -70,6 +78,11 @@ static inline const char* ipa_which_map_as_str(
 		MAKE_AS_STR_CASE(MAP_NUM_01);
 		MAKE_AS_STR_CASE(MAP_NUM_02);
 		MAKE_AS_STR_CASE(MAP_NUM_03);
+		MAKE_AS_STR_CASE(MAP_NUM_04);
+		MAKE_AS_STR_CASE(MAP_NUM_05);
+		MAKE_AS_STR_CASE(MAP_NUM_06);
+		MAKE_AS_STR_CASE(MAP_NUM_07);
+
 
 		MAKE_AS_STR_CASE(MAP_NUM_99);
 	default:

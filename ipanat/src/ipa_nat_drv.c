@@ -25,6 +25,10 @@
  * WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE
  * OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN
  * IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+ *
+ * Changes from Qualcomm Technologies, Inc. are provided under the following license:
+ * Copyright (c) Qualcomm Technologies, Inc. and/or its subsidiaries.​
+ * SPDX-License-Identifier: BSD-3-Clause-Clear
  */
 
 #include "ipa_nat_drv.h"
@@ -94,6 +98,43 @@ int ipa_nat_del_ipv4_tbl(
 	IPADBG("Passed Table Handle: 0x%08X\n", tbl_hdl);
 
 	return ipa_nati_del_ipv4_table(tbl_hdl);
+}
+
+/**
+ * ipa_nat_add_ipv4_rule_v2() - to insert new ipv4 rule
+ * @table_handle: [in] handle of ipv4 nat table
+ * @rule: [in]  Pointer to new rule
+ * @rule_handle: [out] Return the handle to rule
+ *
+ * To insert new ipv4 nat rule into ipv4 nat table
+ *
+ * Returns:	0  On Success, negative on failure
+ */
+int ipa_nat_add_ipv4_rule_v2(
+	uint32_t tbl_hdl,
+	const ipa_nat_ipv4_rule_v2 *clnt_rule,
+	uint32_t *rule_hdl)
+{
+	int result = -EINVAL;
+
+	if ( ! VALID_TBL_HDL(tbl_hdl) ||
+		 rule_hdl == NULL ||
+		 clnt_rule == NULL ) {
+		IPAERR(
+			"Invalid parameters tbl_hdl=%d clnt_rule=%pK rule_hdl=%pK\n",
+			tbl_hdl, clnt_rule, rule_hdl);
+		return result;
+	}
+
+	IPADBG("Passed Table handle: 0x%x\n", tbl_hdl);
+
+	if (ipa_nati_add_ipv4_rule_v2(tbl_hdl, clnt_rule, rule_hdl)) {
+		return result;
+	}
+
+	IPADBG("Returning rule handle %u\n", *rule_hdl);
+
+	return 0;
 }
 
 /**
@@ -172,7 +213,7 @@ int ipa_nat_del_ipv4_rule(
 /**
  * ipa_nat_query_timestamp() - to query timestamp
  * @table_handle: [in] handle of ipv4 nat table
- * @rule_handle: [in] ipv4 nat rule handle
+ * @rule_hdl: [in] ipv4 nat rule handle
  * @time_stamp: [out] time stamp of rule
  *
  * To retrieve the timestamp that lastly the
@@ -224,7 +265,7 @@ int ipa_nat_modify_pdn(
 		return -EINVAL;
 	}
 
-	if (pdn_index > IPA_MAX_PDN_NUM) {
+	if (pdn_index >= IPA_MAX_PDN_NUM) {
 		IPAERR(
 			"PDN index %d is out of range maximum %d",
 			pdn_index, IPA_MAX_PDN_NUM);
@@ -322,7 +363,7 @@ int ipa_nat_get_pdn_count(
 int ipa_nat_dealloc_pdn(
 	uint8_t pdn_index)
 {
-	if(pdn_index > IPA_MAX_PDN_NUM) {
+	if(pdn_index >= IPA_MAX_PDN_NUM) {
 		IPAERR("PDN index is out of range %d", pdn_index);
 		return -EINVAL;
 	}
@@ -345,4 +386,23 @@ int ipa_nat_vote_clock(
 	}
 
 	return ipa_nati_vote_clock(vote_type);
+}
+
+/**
+ * ipa_nat_timestamp_flush() - HW timestamp flash update
+ * @tbl_hdl: [in] handle of ipv4 nat table
+ *
+ * To flush timestamp from cache to DDR for all active NAT entries in cache
+ *
+ * Returns:	0  On Success, negative on failure
+ */
+int ipa_nat_timestamp_flush(uint32_t tbl_hdl)
+{
+	if ( ! VALID_TBL_HDL(tbl_hdl) )
+	{
+		IPAERR("Invalid parameters passed tbl_hdl=0x%x\n", tbl_hdl);
+		return -EINVAL;
+	}
+
+	return ipa_nati_timestamp_flush(tbl_hdl);
 }

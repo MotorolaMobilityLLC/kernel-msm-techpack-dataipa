@@ -314,6 +314,15 @@ public:
 
 		return true;
 	}
+	
+	inline bool VerifyStatusReceivedV7_0(size_t SendSize, size_t RecvSize) {
+		if ((RecvSize <= SendSize) || ((RecvSize - SendSize) != sizeof(struct ipa3_hw_pkt_status_hw_v7_0))){
+			printf("received buffer size does not match! sent:receive [%zu]:[%zu]\n",SendSize,RecvSize);
+			return false;
+		}
+
+		return true;
+	}
 
 	inline bool VerifyStatusReceived_wo_status(size_t SendSize, size_t RecvSize)
 	{
@@ -413,6 +422,25 @@ public:
 		}
 
 		printf ("%s::cache hit!! \n",__FUNCTION__);
+		return false;
+	}
+
+	inline bool isTtlUpdatedV7_0(size_t SendSize, size_t ReceiveSize, void *Buff, bool withStatus = true) {
+		auto *pStatus = (struct ipa3_hw_pkt_status_hw_v7_0 *)Buff;
+
+		if (withStatus) {
+			if (!VerifyStatusReceivedV7_0(SendSize,ReceiveSize))
+				return false;
+		} else {
+			if (!VerifyStatusReceived_wo_status(SendSize,ReceiveSize))
+				return false;
+		}
+		if(!withStatus || (bool)pStatus->ttl_dec){
+			printf ("%s::TTL Updated!! \n",__FUNCTION__);
+			return true;
+		}
+		printf ("%s::TTL not updated!! \n",__FUNCTION__);
+
 		return false;
 	}
 
@@ -8015,6 +8043,10 @@ public:
 #define CHACHE_PLUS_ONE (CHACHE_ENTRIES +1)
 class IpaFilteringBlockTest100 : public IpaFilteringBlockTestFixture
 {
+
+private:
+
+	static constexpr size_t numCacheEntries = 255;
 public:
 	IpaFilteringBlockTest100()
 	{
@@ -8040,7 +8072,7 @@ public:
 	{
 		printf("Entering %s, %s()\n", __FUNCTION__, __FILE__);
 
-		int i;
+		size_t i;
 		struct ipa_ioc_get_rt_tbl routing_table0;
 		const char bypass0[20] = "Bypass0";
 
@@ -8069,34 +8101,39 @@ public:
 		FilterTable0.Init(IPA_IP_v4, IPA_CLIENT_TEST_PROD, false, CHACHE_PLUS_ONE);
 		printf("FilterTable*.Init Completed Successfully..\n");
 
-		FilterTable0.GeneratePresetRule(1, flt_rule_entry);
-		flt_rule_entry.at_rear = true;
-		flt_rule_entry.flt_rule_hdl=-1; // return Value
-		flt_rule_entry.status = -1; // return value
-		flt_rule_entry.rule.action = IPA_PASS_TO_ROUTING;
-		flt_rule_entry.rule.rt_tbl_hdl = routing_table0.hdl;
-		flt_rule_entry.rule.attrib.attrib_mask = IPA_FLT_DST_ADDR;
-		flt_rule_entry.rule.attrib.u.v4.dst_addr_mask = 0xFF0000FF; // Mask
-		flt_rule_entry.rule.hashable = 1;
+		size_t installedRules = 0;
+		while (installedRules < numCacheEntries + 1) {
+			IPAFilteringTable FilterTable0;
+			struct ipa_flt_rule_add flt_rule_entry{};
+			auto numRulesPerIoctlCall = std::numeric_limits<uint8_t>::max();
+			FilterTable0.Init(IPA_IP_v4, IPA_CLIENT_TEST_PROD, false, numRulesPerIoctlCall);
+			printf("FilterTable*.Init Completed Successfully..\n");
 
-		for (i = 0; i < CHACHE_PLUS_ONE; i++) {
-			// Configuring Filtering Rule No.i
-			flt_rule_entry.rule.attrib.u.v4.dst_addr = 0xC0A80101 + i; // Filter DST_IP == 192.168.1.(1+i).
-			if ((uint8_t)-1 == FilterTable0.AddRuleToTable(flt_rule_entry)) {
-				printf("%s::Error Adding Rule to Filter Table, aborting...\n", __FUNCTION__);
-				return false;
+			FilterTable0.GeneratePresetRule(1, flt_rule_entry);
+			flt_rule_entry.at_rear = true;
+			flt_rule_entry.flt_rule_hdl=-1; // return Value
+			flt_rule_entry.status = -1; // return value
+			flt_rule_entry.rule.action = IPA_PASS_TO_ROUTING;
+			flt_rule_entry.rule.rt_tbl_hdl = routing_table0.hdl;
+			flt_rule_entry.rule.attrib.attrib_mask = IPA_FLT_DST_ADDR;
+			flt_rule_entry.rule.attrib.u.v4.dst_addr_mask = 0xFF0001FF; // Mask
+			flt_rule_entry.rule.hashable = 1;
+			for (i = 0; i < numRulesPerIoctlCall && installedRules < numCacheEntries + 1; i++, installedRules++) {
+				flt_rule_entry.rule.attrib.u.v4.dst_addr = 0xC0A80101 + installedRules; // Filter DST_IP == 192.168.1.(1+installedRules).
+				if ((uint8_t)-1 == FilterTable0.AddRuleToTable(flt_rule_entry)) {
+					printf("%s::Error Adding Rule to Filter Table, aborting...\n", __FUNCTION__);
+					return false;
+				}
 			}
-		}
-
-		if (!m_filtering.AddFilteringRule(FilterTable0.GetFilteringTable()))
-		{
-			printf ("%s::Error Adding RuleTable(%d) to Filtering, aborting...\n", __FUNCTION__, i);
-			return false;
-		} else {
-			for (i = 0; i < CHACHE_PLUS_ONE; i++) {
-				printf("flt rule hdl=0x%x, status=0x%x\n",
-					   FilterTable0.ReadRuleFromTable(i)->flt_rule_hdl,
-					   FilterTable0.ReadRuleFromTable(i)->status);
+			if (!m_filtering.AddFilteringRule(FilterTable0.GetFilteringTable())) {
+				printf ("%s::Error Adding RuleTable(%zu) to Filtering, aborting...\n", __FUNCTION__, i);
+				return false;
+			} else {
+				for (size_t j = 0; j < i; j++) {
+					printf("flt rule hdl=0x%x, status=0x%x\n",
+					       FilterTable0.ReadRuleFromTable(j)->flt_rule_hdl,
+					       FilterTable0.ReadRuleFromTable(j)->status);
+				}
 			}
 		}
 
@@ -8132,7 +8169,7 @@ public:
 		// Send the first CHACHE_ENTRIES packets
 		// Receive packets and compare results
 		// All rules should be cache miss
-		for (int i = 0; i < CHACHE_ENTRIES; i++) {
+		for (size_t i = 0; i < numCacheEntries; i++) {
 			res = __ModifyPackets(i);
 			if (false == res) {
 				printf("Failed to modify packets.\n");
@@ -8156,7 +8193,7 @@ public:
 		// Send again the first CHACHE_ENTRIES packets
 		// Receive packets and compare results
 		// All rules should be cache hit
-		for (int i = 0; i < CHACHE_ENTRIES; i++) {
+		for (size_t i = 0; i < numCacheEntries; i++) {
 			res = __ModifyPackets(i);
 			if (false == res) {
 				printf("Failed to modify packets.\n");
@@ -9875,6 +9912,9 @@ public:
 		flt_rule_entry.rule.action=IPA_PASS_TO_ROUTING;
 		flt_rule_entry.rule.rt_tbl_hdl=routing_table0.hdl; //put here the handle corresponding to Routing Rule 1
 		flt_rule_entry.rule.ttl_update = 1; // require ttl update
+		flt_rule_entry.rule.attrib.attrib_mask = IPA_FLT_DST_ADDR; // add catch all rule
+		flt_rule_entry.rule.attrib.u.v4.dst_addr_mask = 0;
+		flt_rule_entry.rule.attrib.u.v4.dst_addr = 0;
 		if ((uint8_t)-1 == FilterTable0.AddRuleToTable(flt_rule_entry))
 		{
 			printf ("%s::Error Adding Rule to Filter Table, aborting...\n",__FUNCTION__);
@@ -9968,6 +10008,9 @@ public:
 			IsTTLUpdated_v5_5_wo_status(m_sendSize2, receivedSize2, rxBuff2) : true;
 		pkt3_cmp_succ &= (TestManager::GetInstance()->GetIPAHwType() >= IPA_HW_v5_5) ?
 			IsTTLUpdated_v5_5_wo_status(m_sendSize3, receivedSize3, rxBuff3) : true;
+
+		//should check if TTL decrement exception is icnremented instead of checking TTL update
+		printf("Check cat /sys/kernel/debug/ipa/stats to see if IPAHAL_PKT_STATUS_EXCEPTION_TTL increased!\n");
 
 		size_t recievedBufferSize =
 			MAX3(receivedSize, receivedSize2, receivedSize3) * 3;
@@ -10045,6 +10088,7 @@ public:
 		4. Verify that the packet was not modified \
 		5. Verify packet status for the TTL exception";
 		m_minIPAHwType = IPA_HW_v5_5;
+		m_IpaIPType = IPA_IP_v6;
 		Register(*this);
 	}
 
@@ -10110,8 +10154,10 @@ public:
 		flt_rule_entry.status = -1; // return value
 		flt_rule_entry.rule.action=IPA_PASS_TO_ROUTING;
 		flt_rule_entry.rule.rt_tbl_hdl=routing_table0.hdl; //put here the handle corresponding to Routing Rule 1
-		flt_rule_entry.rule.attrib.attrib_mask = IPA_FLT_DST_ADDR;
 		flt_rule_entry.rule.ttl_update = 1; // require ttl update
+		flt_rule_entry.rule.attrib.attrib_mask = IPA_FLT_DST_ADDR; // add catch all rule
+		memset(flt_rule_entry.rule.attrib.u.v6.dst_addr_mask, 0, sizeof(flt_rule_entry.rule.attrib.u.v6.dst_addr_mask));
+		memset(flt_rule_entry.rule.attrib.u.v6.dst_addr, 0, sizeof(flt_rule_entry.rule.attrib.u.v6.dst_addr));
 		if ((uint8_t)-1 == FilterTable0.AddRuleToTable(flt_rule_entry))
 		{
 			printf ("%s::Error Adding Rule to Filter Table, aborting...\n",__FUNCTION__);
@@ -10206,6 +10252,9 @@ public:
 			IsTTLUpdated_v5_5_wo_status(m_sendSize2, receivedSize2, rxBuff2) : true;
 		pkt3_cmp_succ &= (TestManager::GetInstance()->GetIPAHwType() >= IPA_HW_v5_5) ?
 			IsTTLUpdated_v5_5_wo_status(m_sendSize3, receivedSize3, rxBuff3) : true;
+
+		//should check if TTL decrement exception is icnremented instead of checking TTL update
+		printf("Check cat /sys/kernel/debug/ipa/stats to see if IPAHAL_PKT_STATUS_EXCEPTION_TTL increased!\n");
 
 		size_t recievedBufferSize =
 			MAX3(receivedSize, receivedSize2, receivedSize3) * 3;
@@ -10349,6 +10398,9 @@ public:
 		flt_rule_entry.rule.action=IPA_PASS_TO_ROUTING;
 		flt_rule_entry.rule.rt_tbl_hdl=routing_table0.hdl; //put here the handle corresponding to Routing Rule 1
 		flt_rule_entry.rule.ttl_update = 1; // require ttl update
+		flt_rule_entry.rule.attrib.attrib_mask = IPA_FLT_DST_ADDR; // add catch all rule
+		flt_rule_entry.rule.attrib.u.v4.dst_addr_mask = 0;
+		flt_rule_entry.rule.attrib.u.v4.dst_addr = 0;
 		if ((uint8_t)-1 == FilterTable0.AddRuleToTable(flt_rule_entry))
 		{
 			printf ("%s::Error Adding Rule to Filter Table, aborting...\n",__FUNCTION__);
@@ -10442,6 +10494,9 @@ public:
 		pkt3_cmp_succ &= (TestManager::GetInstance()->GetIPAHwType() >= IPA_HW_v5_5) ?
 			IsTTLUpdated_v5_5_wo_status(m_sendSize3, receivedSize3, rxBuff3) : true;
 
+		//should check if TTL decrement exception is icnremented instead of checking TTL update
+		printf("Check cat /sys/kernel/debug/ipa/stats to see if IPAHAL_PKT_STATUS_EXCEPTION_TTL increased!\n");
+
 		size_t recievedBufferSize =
 			MAX3(receivedSize, receivedSize2, receivedSize3) * 3;
 		size_t sentBufferSize =
@@ -10518,6 +10573,7 @@ public:
 		4. Verify that the packet was not modified \
 		5. Verify packet status for the TTL exception";
 		m_minIPAHwType = IPA_HW_v5_5;
+		m_IpaIPType = IPA_IP_v6;
 		Register(*this);
 	}
 
@@ -10585,6 +10641,9 @@ public:
 		flt_rule_entry.rule.rt_tbl_hdl=routing_table0.hdl; //put here the handle corresponding to Routing Rule 1
 		flt_rule_entry.rule.attrib.attrib_mask = IPA_FLT_DST_ADDR;
 		flt_rule_entry.rule.ttl_update = 1; // require ttl update
+		flt_rule_entry.rule.attrib.attrib_mask = IPA_FLT_DST_ADDR; // add catch all rule
+		memset(flt_rule_entry.rule.attrib.u.v6.dst_addr_mask, 0, sizeof(flt_rule_entry.rule.attrib.u.v6.dst_addr_mask));
+		memset(flt_rule_entry.rule.attrib.u.v6.dst_addr, 0, sizeof(flt_rule_entry.rule.attrib.u.v6.dst_addr));
 		if ((uint8_t)-1 == FilterTable0.AddRuleToTable(flt_rule_entry))
 		{
 			printf ("%s::Error Adding Rule to Filter Table, aborting...\n",__FUNCTION__);
@@ -10673,6 +10732,9 @@ public:
 			IsTTLUpdated_v5_5_wo_status(m_sendSize2, receivedSize2, rxBuff2) : true;
 		pkt3_cmp_succ &= (TestManager::GetInstance()->GetIPAHwType() >= IPA_HW_v5_5) ?
 			IsTTLUpdated_v5_5_wo_status(m_sendSize3, receivedSize3, rxBuff3) : true;
+
+		//should check if TTL decrement exception is icnremented instead of checking TTL update
+		printf("Check cat /sys/kernel/debug/ipa/stats to see if IPAHAL_PKT_STATUS_EXCEPTION_TTL increased!\n");
 
 		size_t recievedBufferSize =
 			MAX3(receivedSize, receivedSize2, receivedSize3) * 3;

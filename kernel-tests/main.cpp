@@ -128,7 +128,11 @@ const char *ipa_hw_type_name[] = {
 	"4.11",
 	"5.0",
 	"5.1",
+	"5.2",
 	"5.5",
+	"6.0",
+	"7.0",
+	"7.1",
 	"MAX"
 };
 
@@ -201,7 +205,7 @@ void preparTests(int argc, char* argv[],
 
 const char* getSuite(int suite_num) {
 	int count = 0, suiteIndex = 1;
-	string result = "error";
+	static string result = "error";
 	TestBase *test = testmanager->m_testList[0];
 	set<string> suiteSet;
 
@@ -217,13 +221,16 @@ const char* getSuite(int suite_num) {
 			suiteSet.insert(test->m_testSuiteName[j]);
 	}
 
-	for (std::set<string>::iterator i = suiteSet.begin();
-			i != suiteSet.end(); suiteIndex++) {
-		printf("%d) %s\n", suiteIndex, (*i).c_str());
-		if (suiteIndex == suite_num)
-			return (*i).c_str();
-		++i;
-	}
+	for (const auto& suiteName : suiteSet) {
+                printf("%d) %s\n", suiteIndex, suiteName.c_str());
+
+                if (suiteIndex == suite_num) {
+                        result = suiteName;  // Store in static string
+                        return result.c_str();  // Safe to return
+                }
+                ++suiteIndex;
+        }
+
 	return NULL;
 }
 

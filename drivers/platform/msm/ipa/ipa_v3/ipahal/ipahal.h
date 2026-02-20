@@ -35,6 +35,7 @@ enum ipahal_imm_cmd_name {
 	IPA_IMM_CMD_IP_V6_CT_INIT,
 	IPA_IMM_CMD_IP_PACKET_INIT_EX,
 	IPA_IMM_CMD_SHAPING_CONTROL,
+	IPA_IMM_CMD_TABLE_WRITE,
 	IPA_IMM_CMD_MAX,
 };
 
@@ -141,40 +142,6 @@ struct ipahal_imm_cmd_ip_v4_nat_init {
 };
 
 /*
- * struct ipahal_imm_cmd_ip_v4_nat_init_v7_0 - IP_V4_NAT_INIT cmd payload
- * Inits IPv4 NAT block. Initiate NAT table with it dimensions, location
- *  cache address and other related parameters.
- * @ipv4_rules_addr: table initialization parameters
- * @ipv4_expansion_rules_addr: table initialization parameters
- * @index_table_addr: Addr in sys/shared mem where index table, which points
- *  to NAT table starts
- * @index_table_expansion_addr: Addr in sys/shared mem where expansion index
- *  table starts
- * @table_index:
- * @ipv4_rules_addr_type:
- * @ipv4_expansion_rules_addr_type:
- * @index_table_addr_type:
- * @index_table_expansion_addr_type:
- * @size_base_tables:
- * @size_expansion_tables:
- * @pdn_config_base_addr:
- */
-struct ipahal_imm_cmd_ip_v4_nat_init_v7_0 {
-	u64 ipv4_rules_addr;
-	u64 ipv4_expansion_rules_addr;
-	u64 index_table_addr;
-	u64 index_table_expansion_addr;
-	u8 table_index;
-	bool ipv4_rules_addr_type;
-	bool ipv4_expansion_rules_addr_type;
-	bool index_table_addr_type;
-	bool index_table_expansion_addr_type;
-	u32 size_base_tables;
-	u16 size_expansion_tables;
-	u32 pdn_config_base_addr;
-};
-
-/*
  * struct ipahal_imm_cmd_ip_v6_ct_init - IP_V6_CONN_TRACK_INIT cmd payload
  * Inits IPv6CT block. Initiate IPv6CT table with it dimensions, location
  *  cache address and other related parameters.
@@ -182,28 +149,6 @@ struct ipahal_imm_cmd_ip_v4_nat_init_v7_0 {
  */
 struct ipahal_imm_cmd_ip_v6_ct_init {
 	struct ipahal_imm_cmd_nat_ipv6ct_init_common table_init;
-};
-
-/*
- * struct ipahal_imm_cmd_ip_v6_ct_init_v7_0 - IP_V6_CONN_TRACK_INIT cmd payload
- * Inits IPv6CT block. Initiate IPv6CT table with it dimensions, location
- *  cache address and other related parameters.
- * @table_addr: Addr of IPv6CT table start
- * @expansion_table_addr: Addr of IPv6CT expansion table start
- * @table_index:
- * @table_addr_type:
- * @expansion_table_addr_type:
- * @size_base_table:
- * @size_expansion_table:
- */
-struct ipahal_imm_cmd_ip_v6_ct_init_v7_0 {
-	u64 table_addr;
-	u64 expansion_table_addr;
-	u8 table_index;
-	bool table_addr_type;
-	bool expansion_table_addr_type;
-	u8 size_base_table;
-	u16 size_expansion_table;
 };
 
 /*
@@ -288,15 +233,35 @@ struct ipahal_imm_cmd_table_dma {
 	u8 base_addr;
 };
 
+/*
+ * struct ipahal_imm_cmd_table_dma_v7_0 - TABLE_DMA cmd payload
+ * Perform DMA operation on NAT and IPV6 connection tracking related mem
+ * addresses. Copy data into different locations within IPv6CT and NAT
+ * associated tbls. (For add/remove NAT rules)
+ * @table_index: NAT tbl index. Defines the tbl on which to perform DMA op.
+ * @table_Select: Base addr to which the DMA operation should be performed:
+ *   00: NAT/v4 connection tracking Table
+ *   01: NAT/v4 connection tracking Index Table
+ *   10: IPv6 connection tracking Table
+ * @offset_within_entry: Byte offset within entry
+ * @entry_index: NAT/Connection tracking Entry index
+ * @data: data to be written
+ * @cache_entry_evict: Evict corresponding NAT/CT entry info in the cache
+ * @no_write: Skip Write operation, allowing cache entry eviction without update
+ * @cache_entry_hash_value: Hash value identifying the NAT/CT cache info for eviction
+ * @write_bitmask: Specifies which bits will be written, for example 0x03
+ *   means that only two least significant bits will be updated
+ */
 struct ipahal_imm_cmd_table_dma_v7_0 {
     u8 table_index;
     u8 table_Select;
     u8 offset_within_entry;
     u16 entry_index;
-    u8 data;
-    bool cache_entry_invalidate;
-    bool no_dma;
+    u16 data;
+    bool cache_entry_evict;
+    bool no_write;
     u16 cache_entry_hash_value;
+    u16 write_bitmask;
 };
 
 /*
@@ -319,9 +284,9 @@ struct ipahal_imm_cmd_ip_packet_init {
  * @hdr_removal_insertion_disable: true - disabled, false - enabled
  * @cs_disable: true - disabled, false - enabled
  * @quota_tethering_stats_disable: true - disabled, false - enabled
- * fields @flt_rt_tbl_idx - @flt_retain_hdr are a logical software translation
+ * fields @flt_rt_tbl_idx - @flt_retain_hdr, @flt_rule_type are a logical software translation
  * of ipa5_0_flt_rule_hw_hdr/ipa5_5_flt_rule_hw_hdr
- * fields @rt_pipe_dest_idx - @rt_system are a logical software translation
+ * fields @rt_pipe_dest_idx - @rt_system, @rt_hpc_fetch_len are a logical software translation
  * ipa5_0_rt_rule_hw_hdr/ipa5_5_flt_rule_hw_hdr
  * @dpl_disable: true - disabled, false - enabled, valid from IPAv5_5.
  * @flt_ext_hdr: true - flt ext_hdr enabled, false - disabled. Note all fields of
@@ -333,7 +298,19 @@ struct ipahal_imm_cmd_ip_packet_init {
  * ext header are valid in immediate command irrespective of this flag.
  * fields @rt_ttl - @rt_skip_ingress are a logical software translation
  * fields @rt_ttl - @rt_esp_after_udp are a logical software translation
- * ipa5_5_rt_rule_hw_hdr_ext
+ * ipa6_0_rt_rule_hw_hdr_ext
+ * @conn_track_nat_stats_direction: CT/NAT "All Packets" Stats direction (0=SrcNAT, 1=DstNAT)
+ * @conn_track_nat_stats_ip_type: CT/NAT "All Packets" Stats IP type: (0=IPv4, 1=IPv6)
+ * @traffic_mode: Traffic mode:
+ *   0: Non-DMA IP mode
+ *   1: Non-DMA Ethernet mode
+ *   2: Non-DMA Unstructured mode
+ *   3: DMA
+ * @leading_header_size: size of header before the packet/message,
+ *   the offset to the traffic mode content (e.g., size of L2 header or L2 without Ethernet)
+ * @conn_track_nat_stats_counter_idx: Set the packet's CT/NAT "All Packets" Stats Counter index.
+ *   0 means not valid.
+ * @sw_classification_cookie: Default Producer Classification SW Cookie value
  */
 struct ipahal_imm_cmd_ip_packet_init_ex {
 	bool frag_disable;
@@ -504,6 +481,19 @@ struct ipahal_imm_cmd_dma_task_32b_addr {
 	u32 packet_size;
 };
 
+/*
+ * struct ipahal_imm_cmd_shaping_control - Immediate cmd shaping control
+ * @traffic_class_bitmap: Each bit indicates the corresponding traffic class index,
+ *   starting with traffic class 1.
+ * @shaped_prod_token_bucket_reinit_bitmap: Each bit indicates the corresponding
+ *   shaped producer index whose token bucket will be reinitialized.
+ * @traffic_class_operation: Operation is one of the following:
+ *   0: Unhalt + reinit token bucket (traffic classes)
+ *   1: Halt (traffic classes)
+ *   2: Flush (traffic classes)
+ *   3: Unhalt (no change to token bucket)
+ *   4: Flush to traffic class threshold (to byte and packet limit)
+ */
 struct ipahal_imm_cmd_shaping_control {
 	u64 traffic_class_bitmap[2];
 	u16 shaped_prod_token_bucket_reinit_bitmap;
@@ -568,6 +558,15 @@ void ipa_imm_cmd_modify_ip_packet_init_ex_dest_pipe(
 	u64 pipe_dest_idx);
 
 /*
+ * ipa_imm_cmd_modify_ip_packet_init_ex_ulso() -
+ *   Modify ip_packet_init_ex immdiate command ULSO fields
+ * This function modifies an existing imm cmd buffer
+ * @ep: [in] pipe index
+ */
+void ipa_imm_cmd_modify_ip_packet_init_ex_ulso(
+	u32 ep);
+
+/*
  * ipahal_construct_nop_imm_cmd() - Construct immediate comamnd for NO-Op
  * Core driver may want functionality to inject NOP commands to IPA
  *  to ensure e.g., PIPLINE clear before someother operation.
@@ -630,6 +629,7 @@ enum ipahal_pkt_status_exception {
 	IPAHAL_PKT_STATUS_EXCEPTION_PACKET_THRESHOLD,
 	IPAHAL_PKT_STATUS_EXCEPTION_TTL,
 	IPAHAL_PKT_STATUS_EXCEPTION_FRAG_RULE_MISS,
+	IPAHAL_PKT_STATUS_EXCEPTION_IPV4_CHECKSUM,
 	IPAHAL_PKT_STATUS_EXCEPTION_SW_FILT,
 	/*
 	 * NAT and IPv6CT have the same value at HW.
@@ -637,10 +637,14 @@ enum ipahal_pkt_status_exception {
 	 */
 	IPAHAL_PKT_STATUS_EXCEPTION_NAT,
 	IPAHAL_PKT_STATUS_EXCEPTION_IPV6CT,
+	IPAHAL_PKT_STATUS_EXCEPTION_MTU,
 	IPAHAL_PKT_STATUS_EXCEPTION_UCP,
 	IPAHAL_PKT_STATUS_EXCEPTION_INVALID_PIPE,
 	IPAHAL_PKT_STATUS_EXCEPTION_RQOS,
+	IPAHAL_PKT_STATUS_EXCEPTION_DECAPS,
+	IPAHAL_PKT_STATUS_EXCEPTION_EXCEED_MTU,
 	IPAHAL_PKT_STATUS_EXCEPTION_HDRI,
+	IPAHAL_PKT_STATUS_EXCEPTION_FRAG_PKT_IPSEC_TRSPT_MODE,
 	IPAHAL_PKT_STATUS_EXCEPTION_CSUM,
 	IPAHAL_PKT_STATUS_EXCEPTION_MAX,
 };
@@ -715,6 +719,18 @@ enum ipahal_pkt_status_nat_type {
 	IPAHAL_PKT_STATUS_NAT_NONE,
 	IPAHAL_PKT_STATUS_NAT_SRC,
 	IPAHAL_PKT_STATUS_NAT_DST,
+};
+
+/*
+ * struct ipahal_pkt_status_packet_type - Type of Packet
+ * @non_dma: 0 - DMA, 1 - Non-DMA
+ * @no_eth: 0 - ETH header, 1 - No ETH header
+ * @ip_type: 0 - Undetermined, 1 - IPv4, 2 - IPv6, 3 - Non-IP
+ */
+struct ipahal_pkt_status_packet_type {
+	bool non_dma;
+	bool no_eth;
+	uint8_t ip_type;
 };
 
 /*
@@ -846,6 +862,12 @@ struct ipahal_pkt_status {
 	bool syn;
 	bool fin_rst;
 	u8 protocol_encoding;
+	u8 hpc;
+	struct ipahal_pkt_status_packet_type packet_type;
+	bool nat_cache_hit;
+	bool nat_or_ct;
+	u8 num_vlan_tags;
+	u8 metadata_origin;
 };
 
 /*

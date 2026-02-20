@@ -62,8 +62,10 @@
 /* FOR_SEQ_HIGH channel scratch: (((8 * (pipe_id * ctx_size + offset_lines)) + 4) / 4) */
 #define GSI_GSI_SHRAM_n_EP_FOR_SEQ_HIGH_N_GET(ep_id) (((8 * (ep_id * 10 + 9)) + 4) / 4)
 
+#define GSI_STATS_EN_MASK 					(1U << 31)
+
 #define IPA_GSI_OFFSET_WORDS_SCRATCH_FOR_SEQ_HIGH_5_5 19
-#define IPA_NUM_BYTES_PER_CHNL_SHRAM_5_5 20
+#define IPA_NUM_WORDS_PER_CHNL_SHRAM_5_5 20
 
 #ifndef CONFIG_DEBUG_FS
 void gsi_debugfs_init(void)
@@ -566,10 +568,9 @@ static void gsi_handle_glob_err(uint32_t err)
 		} else if (log->code == GSI_OUT_OF_RESOURCES_ERR) {
 			if (log->ee != gsi_ctx->per.ee) {
 				GSIERR("unexpected EE in event %d\n", log->ee);
-				GSI_ASSERT();
 			}
-			evt_notify.evt_id = GSI_EVT_OUT_OF_RESOURCES_ERR;
-			complete(&ev->compl);
+			GSIERR("GSI_OUT_OF_RESOURCES_ERR in event\n");
+			GSI_ASSERT();
 		} else if (log->code == GSI_UNSUPPORTED_INTER_EE_OP_ERR) {
 			evt_notify.evt_id = GSI_EVT_UNSUPPORTED_INTER_EE_OP_ERR;
 		} else if (log->code == GSI_EVT_RING_EMPTY_ERR) {
@@ -1904,6 +1905,37 @@ int gsi_deregister_device(unsigned long dev_hdl, bool force)
 }
 EXPORT_SYMBOL(gsi_deregister_device);
 
+static uint32_t gsi_legacy_ev_chtype_dir_to_v7_0_ev_chtype
+	(enum gsi_evt_chtype prot)
+{
+	switch (prot) {
+	case GSI_EVT_CHTYPE_WDI3M_V2_EV:
+		return GSI_V7_0_EVT_CHTYPE_WDI3M_V2_RX_EV;
+	case GSI_EVT_CHTYPE_WDI5_EV:
+		return GSI_V7_0_EVT_CHTYPE_WDI5_RX_EV;
+	case GSI_EVT_CHTYPE_WDI4_EV:
+	case GSI_EVT_CHTYPE_WDI3_V2_EV:
+	case GSI_EVT_CHTYPE_NTN_EV:
+	case GSI_EVT_CHTYPE_AQC_EV:
+	case GSI_EVT_CHTYPE_WDI3_EV:
+	case GSI_EVT_CHTYPE_XDCI_EV:
+	case GSI_EVT_CHTYPE_RTK_EV:
+	case GSI_EVT_CHTYPE_RTK3_EV:
+	case GSI_EVT_CHTYPE_MHI_EV:
+	case GSI_EVT_CHTYPE_XHCI_EV:
+	case GSI_EVT_CHTYPE_GPI_EV:
+	case GSI_EVT_CHTYPE_WDI2_EV:
+	case GSI_EVT_CHTYPE_GCI_EV:
+	case GSI_EVT_CHTYPE_MHIP_EV:
+	case GSI_EVT_CHTYPE_11AD_EV:
+	default:
+		GSIDBG("Direction agnostic protocol, return legacy value\n");
+		break;
+	}
+
+	return prot;
+}
+
 static void gsi_program_evt_ring_ctx(struct gsi_evt_ring_props *props,
 		uint8_t evt_id, unsigned int ee)
 {
@@ -1920,7 +1952,11 @@ static void gsi_program_evt_ring_ctx(struct gsi_evt_ring_props *props,
 
 	GSIDBG("intf=%u intr=%u re=%u\n", props->intf, props->intr,
 			props->re_size);
-	ev_ch_k_cntxt_0.chtype = props->intf;
+	if (gsi_ctx->per.ver >= GSI_VER_7_0) {
+		ev_ch_k_cntxt_0.chtype = gsi_legacy_ev_chtype_dir_to_v7_0_ev_chtype(props->intf);
+	} else {
+		ev_ch_k_cntxt_0.chtype = props->intf;
+	}
 	ev_ch_k_cntxt_0.intype = props->intr;
 	ev_ch_k_cntxt_0.element_size = props->re_size;
 	gsihal_write_reg_nk_fields(GSI_EE_n_EV_CH_k_CNTXT_0,
@@ -2315,8 +2351,11 @@ int gsi_alloc_evt_ring(struct gsi_evt_ring_props *props, unsigned long dev_hdl,
 	res = wait_for_completion_timeout(&ctx->compl, GSI_CMD_TIMEOUT);
 	if (res == 0) {
 		GSIERR("evt_id=%lu timed out\n", evt_id);
-		if (!props->evchid_valid)
+		if (!props->evchid_valid) {
 			clear_bit(evt_id, &gsi_ctx->evt_bmap);
+			mutex_unlock(&gsi_ctx->mlock);
+			GSI_ASSERT();
+		}
 		mutex_unlock(&gsi_ctx->mlock);
 		return -GSI_STATUS_TIMED_OUT;
 	}
@@ -2770,7 +2809,8 @@ static void gsi_program_chan_ctx_qos(struct gsi_chan_props *props,
 		ee, props->ch_id, &ch_k_qos);
 }
 
-static uint32_t gsi_legacy_protocol_dir_to_v7_0_protocol(enum gsi_chan_prot prot, enum gsi_chan_dir dir)
+static uint32_t gsi_legacy_protocol_dir_to_v7_0_protocol
+	(enum gsi_chan_prot prot, enum gsi_chan_dir dir)
 {
 	if (dir >= GSI_CHAN_DIR_MAX) {
 		GSIERR("Invalid GSI direction: %d\n", dir);
@@ -2798,6 +2838,9 @@ static uint32_t gsi_legacy_protocol_dir_to_v7_0_protocol(enum gsi_chan_prot prot
 	case GSI_CHAN_PROT_WDI4:
 		return dir == GSI_CHAN_DIR_TO_GSI ? GSI_V7_0_CHAN_PROT_WDI4_RX :
 			GSI_V7_0_CHAN_PROT_WDI4_TX;
+	case GSI_CHAN_PROT_WDI5:
+		return dir == GSI_CHAN_DIR_TO_GSI ? GSI_V7_0_CHAN_PROT_WDI5_RX :
+			GSI_V7_0_CHAN_PROT_WDI5_TX;
 	case GSI_CHAN_PROT_RTK:
 	case GSI_CHAN_PROT_RTK3:
 	case GSI_CHAN_PROT_MHI:
@@ -2815,6 +2858,29 @@ static uint32_t gsi_legacy_protocol_dir_to_v7_0_protocol(enum gsi_chan_prot prot
 	}
 
 	return prot;
+}
+
+static int __gsi_config_gsi_ch_stats(unsigned long chan_hdl)
+{
+	uint32_t mask = GSI_STATS_EN_MASK;
+	struct gsi_chan_ctx *ctx;
+	uint32_t raw;
+
+	if (!gsi_ctx) {
+		pr_err("%s:%d gsi context not allocated\n", __func__, __LINE__);
+		return -GSI_STATUS_NODEV;
+	}
+	if (chan_hdl >= gsi_ctx->max_ch) {
+		GSIERR("bad params chan_hdl=%lu\n", chan_hdl);
+		return -GSI_STATUS_INVALID_PARAMS;
+	}
+	ctx = &gsi_ctx->chan[chan_hdl];
+	mutex_lock(&ctx->mlock);
+	raw = gsihal_read_reg_nk(GSI_EE_n_GSI_CH_k_SCRATCH_9, gsi_ctx->per.ee, chan_hdl);
+	gsihal_write_reg_nk(GSI_EE_n_GSI_CH_k_SCRATCH_9, gsi_ctx->per.ee, chan_hdl, (raw | mask));
+	mutex_unlock(&ctx->mlock);
+
+	return GSI_STATUS_SUCCESS;
 }
 
 static void gsi_program_chan_ctx(struct gsi_chan_props *props, unsigned int ee,
@@ -2840,6 +2906,7 @@ static void gsi_program_chan_ctx(struct gsi_chan_props *props, unsigned int ee,
 	case GSI_CHAN_PROT_RTK:
 	case GSI_CHAN_PROT_QDSS:
 	case GSI_CHAN_PROT_NTN:
+	case GSI_CHAN_PROT_WDI5:
 		ch_k_cntxt_0.chtype_protocol_msb = 1;
 		break;
 	default:
@@ -2850,6 +2917,12 @@ static void gsi_program_chan_ctx(struct gsi_chan_props *props, unsigned int ee,
 	if (gsi_ctx->per.ver >= GSI_VER_7_0) {
 		ch_k_cntxt_0.chtype_protocol = gsi_legacy_protocol_dir_to_v7_0_protocol(props->prot,
 			props->dir);
+		if(props->gsi_stats_en) {
+			if (__gsi_config_gsi_ch_stats(props->ch_id) != GSI_STATUS_SUCCESS) {
+				GSIERR("failed to config GSI channel stats in scratch\n");
+				WARN_ON(1);
+			}
+		}
 	} else {
 		ch_k_cntxt_0.chtype_protocol = props->prot;
 	}
@@ -5844,8 +5917,13 @@ uint32_t gsi_get_outstanding_buffers(int ep_idx)
 {
 	uint32_t outstanding_buffers = 0;
 
-	outstanding_buffers = gsihal_read_reg_n(GSI_GSI_SHRAM_n,
-		((ep_idx * IPA_NUM_BYTES_PER_CHNL_SHRAM_5_5)
+	if (gsi_ctx->per.ver >= GSI_VER_6_0)
+		outstanding_buffers = gsihal_read_reg_n(GSI_GSI_SHRAM_0,
+		((ep_idx * IPA_NUM_WORDS_PER_CHNL_SHRAM_5_5 )
+		+ IPA_GSI_OFFSET_WORDS_SCRATCH_FOR_SEQ_HIGH_5_5));
+	else
+		outstanding_buffers = gsihal_read_reg_n(GSI_GSI_SHRAM_n,
+		((ep_idx * IPA_NUM_WORDS_PER_CHNL_SHRAM_5_5 )
 		+ IPA_GSI_OFFSET_WORDS_SCRATCH_FOR_SEQ_HIGH_5_5));
 	return outstanding_buffers;
 }

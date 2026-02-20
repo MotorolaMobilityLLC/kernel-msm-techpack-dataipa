@@ -25,7 +25,12 @@
  * WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE
  * OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN
  * IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+ *
+ * Changes from Qualcomm Technologies, Inc. are provided under the following license:
+ * Copyright (c) Qualcomm Technologies, Inc. and/or its subsidiaries.​
+ * SPDX-License-Identifier: BSD-3-Clause-Clear
  */
+
 #include "ipa_mem_descriptor.h"
 #include "ipa_nat_utils.h"
 
@@ -128,6 +133,93 @@ bail:
 	return ret;
 }
 
+static int AllocateCtMemory(
+	ipa_mem_descriptor* desc,
+	int ipa_fd)
+{
+	struct ipa_ioc_nat_ipv6ct_table_alloc cmd;
+	int ret = 0;
+
+	IPADBG("In\n");
+
+#ifndef IPA_ON_R3PC
+	/*
+	 * If/when the number of CT table entries requested yields a byte
+	 * count that will fit in SRAM, SRAM will be used to hold the CT
+	 * table. When SRAM is used, some odd things can happen, relative
+	 * to mmap'ing's virtual memory scheme, that require us to make
+	 * some adjustments.
+	 *
+	 * To be more specific, the real physical SRAM location for the
+	 * table and the table's size may not play well with Linux's
+	 * mmap'ing virtual memory scheme....which likes everything to be
+	 * PAGE_SIZE aligned and sized in multiples of PAGE_SIZE.
+	 *
+	 * Given the above, if the CT table's (in SRAM) physical address
+	 * in not on a PAGE_SIZE boundary, it will be offset into the
+	 * mmap'd virtual memory, hence we need to know that offset in
+	 * order to get to the table.  If said offset plus the table's
+	 * size takes it across a PAGE_SIZE boundary, we need to allocate
+	 * more space to ensure that the table is completely within the
+	 * mmap'd virtual memory.
+	 */
+	desc->sram_available = desc->sram_to_be_used = false;
+
+	memset(&desc->nat_sram_info, 0, sizeof(desc->nat_sram_info));
+
+	ret = ioctl(
+		ipa_fd,
+		IPA_IOC_GET_CT_IN_SRAM_INFO,
+		&desc->nat_sram_info);
+
+	if ( ret == 0 )
+	{
+		IPADBG("sram_mem_available_for_ct(0x%08x) "
+			   "ct_table_offset_into_mmap(0x%08x) "
+			   "best_ct_in_sram_size_rqst(0x%08x)\n",
+			   desc->nat_sram_info.sram_mem_available_for_nat,
+			   desc->nat_sram_info.nat_table_offset_into_mmap,
+			   desc->nat_sram_info.best_nat_in_sram_size_rqst);
+
+		desc->sram_available = true;
+
+		if ( desc->consider_using_sram )
+		{
+			if (desc->orig_rqst_size <=
+				desc->nat_sram_info.sram_mem_available_for_nat)
+			{
+				desc->sram_to_be_used = true;
+			}
+		}
+	}
+#endif
+
+	/*
+	 * Now do the actual allocation...
+	 */
+	memset(&cmd, 0, sizeof(cmd));
+
+	cmd.size = desc->orig_rqst_size;
+
+	ret = ioctl(ipa_fd, desc->allocate_ioctl_num, &cmd);
+
+	if (ret)
+	{
+		IPAERR("Unable to post %s allocate table command. Error %d IPA fd %d\n",
+			   desc->name, ret, ipa_fd);
+		goto bail;
+	}
+
+	desc->addr_offset = cmd.offset;
+
+	IPADBG("The memory desc for %s allocated successfully\n", desc->name);
+
+bail:
+	IPADBG("Out\n");
+
+	return ret;
+}
+
 static int MapMemory(
 	ipa_mem_descriptor* desc,
 	int ipa_fd)
@@ -186,7 +278,7 @@ static int MapMemory(
 	 */
 	desc->mmap_size =
 		( desc->sram_to_be_used )                      ?
-		desc->nat_sram_info.best_nat_in_sram_size_rqst :
+		(int)(desc->nat_sram_info.best_nat_in_sram_size_rqst) :
 		desc->orig_rqst_size;
 
 	desc->mmap_addr = desc->base_addr =
@@ -213,7 +305,7 @@ static int MapMemory(
 	{
 		IPAERR("Unable to mmap the memory for %s\n", desc->name);
 		ret = -EINVAL;
-		goto close;
+		goto hndl_close;
 	}
 
 	if ( desc->sram_to_be_used )
@@ -228,7 +320,7 @@ static int MapMemory(
 		   (long unsigned int) desc->mmap_addr,
 		   (long unsigned int) desc->base_addr);
 
-close:
+hndl_close:
 	if (close(device_fd))
 	{
 		IPAERR("unable to close the file descriptor for %s\n", desc->name);
@@ -298,7 +390,7 @@ void ipa_mem_descriptor_init(
 	IPADBG("Out\n");
 }
 
-int ipa_mem_descriptor_allocate_memory(
+int ipa_mem_desc_alloc_memory(
 	ipa_mem_descriptor* desc,
 	int ipa_fd)
 {
@@ -307,6 +399,39 @@ int ipa_mem_descriptor_allocate_memory(
 	IPADBG("In\n");
 
 	ret = AllocateMemory(desc, ipa_fd);
+
+	if (ret)
+	{
+		IPAERR("unable to allocate %s\n", desc->name);
+		goto bail;
+	}
+
+	ret = MapMemory(desc, ipa_fd);
+
+	if (ret)
+	{
+		IPAERR("unable to map %s\n", desc->name);
+		DeallocateMemory(desc, ipa_fd);
+		goto bail;
+	}
+
+	desc->valid = TRUE;
+
+bail:
+	IPADBG("Out\n");
+
+	return ret;
+}
+
+int ipa_mem_descriptor_allocate_ct_memory(
+	ipa_mem_descriptor* desc,
+	int ipa_fd)
+{
+	int ret;
+
+	IPADBG("In\n");
+
+	ret = AllocateCtMemory(desc, ipa_fd);
 
 	if (ret)
 	{

@@ -4982,8 +4982,23 @@ public:
 /*---------------------------------------------------------------------------*/
 #define CHACHE_ENTRIES 64
 #define CHACHE_PLUS_ONE (CHACHE_ENTRIES +1)
+#define IPV4_DST_ADDR_OFFSET (16)
 class IpaRoutingBlockTest040 : public IpaRoutingBlockTestFixture
 {
+
+private:
+
+	static constexpr size_t numCacheEntries = 255;
+
+	bool __ModifyPackets(int i) {
+		int address;
+
+		address = ntohl(0xC0A80101 + i); // 192.168.1.(1+i)
+		memcpy(&m_sendBuffer[IPV4_DST_ADDR_OFFSET], &address, sizeof(address));
+
+		return true;
+	}
+		
 public:
 	IpaRoutingBlockTest040()
 	{
@@ -5008,6 +5023,7 @@ public:
 	{
 		struct ipa_ioc_add_rt_rule *rt_rule;
 		struct ipa_rt_rule_add *rt_rule_entry;
+		const auto numRulesPerIoctlCall = std::numeric_limits<uint8_t>::max();
 
 		printf("Entering %s, %s()\n", __FUNCTION__, __FILE__);
 
@@ -5020,31 +5036,34 @@ public:
 			return false;
 		}
 
-		rt_rule->commit = 1;
-		rt_rule->num_rules = CHACHE_PLUS_ONE;
-		rt_rule->ip = IPA_IP_v4;
-		strlcpy(rt_rule->rt_tbl_name, "LAN", sizeof(rt_rule->rt_tbl_name));
-
-		for (int i = 0; i < CHACHE_PLUS_ONE; i++) {
-			rt_rule_entry = &rt_rule->rules[i];
-			rt_rule_entry->at_rear = 1;
-			rt_rule_entry->rule.dst = IPA_CLIENT_TEST2_CONS;
-			rt_rule_entry->rule.attrib.attrib_mask = IPA_FLT_DST_ADDR;
-			rt_rule_entry->rule.attrib.u.v4.dst_addr = 0xC0A80101 + i; // DST_IP == 192.168.1.(1+i)
-			rt_rule_entry->rule.attrib.u.v4.dst_addr_mask = 0xFFFFFFFF;
-			rt_rule_entry->rule.hashable = 1;
+		size_t installedRules = 0;
+		while (installedRules < numCacheEntries + 1) {
+			rt_rule->commit = 1;
+			rt_rule->num_rules = CHACHE_PLUS_ONE;
+			rt_rule->ip = IPA_IP_v4;
+			strlcpy(rt_rule->rt_tbl_name, "LAN", sizeof(rt_rule->rt_tbl_name));
+	
+			for (size_t i = 0; i < numRulesPerIoctlCall && installedRules < numCacheEntries + 1; i++, installedRules++) {
+				rt_rule_entry = &rt_rule->rules[i];
+				rt_rule_entry->at_rear = 1;
+				rt_rule_entry->rule.dst = IPA_CLIENT_TEST2_CONS;
+				rt_rule_entry->rule.attrib.attrib_mask = IPA_FLT_DST_ADDR;
+				rt_rule_entry->rule.attrib.u.v4.dst_addr = 0xC0A80101 + i; // DST_IP == 192.168.1.(1+i)
+				rt_rule_entry->rule.attrib.u.v4.dst_addr_mask = 0xFFFFFFFF;
+				rt_rule_entry->rule.hashable = 1;
+			}
+	
+			// The last rule has to be catch all, otherwize no rule will work
+			rt_rule_entry->rule.attrib.u.v4.dst_addr_mask = 0x0;
+	
+			if (false == m_routing.AddRoutingRule(rt_rule))
+			{
+				printf("Routing rule addition failed!\n");
+				return false;
+			}
+	
+			printf("rt rule hdl1=%x\n", rt_rule_entry->rt_rule_hdl);
 		}
-
-		// The last rule has to be catch all, otherwize no rule will work
-		rt_rule_entry->rule.attrib.u.v4.dst_addr_mask = 0x0;
-
-		if (false == m_routing.AddRoutingRule(rt_rule))
-		{
-			printf("Routing rule addition failed!\n");
-			return false;
-		}
-
-		printf("rt rule hdl1=%x\n", rt_rule_entry->rt_rule_hdl);
 
 		free(rt_rule);
 
@@ -5078,8 +5097,8 @@ public:
 		// Send the first CHACHE_ENTRIES packets
 		// Receive packets from the channels and compare results
 		// All rules should be cache miss
-		for (int i = 0; i < CHACHE_ENTRIES; i++) {
-			m_sendBuffer[DST_ADDR_LSB_OFFSET_IPV4] = 0x1 + i;
+		for (size_t i = 0; i < numCacheEntries; i++) {
+			res = __ModifyPackets(i);
 			isSuccess = m_producer.SendData(m_sendBuffer, m_sendSize);
 			if (false == isSuccess)
 			{
@@ -5097,8 +5116,8 @@ public:
 		// Send again the first CHACHE_ENTRIES packets
 		// Receive packets from the channels and compare results
 		// All rules should be cache hit
-		for (int i = 0; i < CHACHE_ENTRIES; i++) {
-			m_sendBuffer[DST_ADDR_LSB_OFFSET_IPV4] = 0x1 + i;
+		for (size_t i = 0; i < numCacheEntries; i++) {
+			res = __ModifyPackets(i);
 			isSuccess = m_producer.SendData(m_sendBuffer, m_sendSize);
 			if (false == isSuccess)
 			{

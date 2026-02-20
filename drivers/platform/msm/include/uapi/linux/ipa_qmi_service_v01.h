@@ -2928,9 +2928,14 @@ struct ipa_wlan_opt_dp_set_wlan_ctrl_ready_resp_msg_v01 {
 	 * described in the error codes section of each message definition.
 	 */
 
-	/* Mandatory */
-	/*  Q6 routing table index */
-	__u32 q6_rtng_table_index;
+	/* Optional */
+	/*	Q6 routing table index */
+	uint8_t q6_rtng_table_index_valid;
+	/**< Must be set to true if q6_rtng_table_index is being passed */
+	uint32_t q6_rtng_table_index;
+	/**<   Q6 routing table index
+	   */
+
 };
 #define IPA_WLAN_OPT_DP_SET_WLAN_CTRL_READY_RESP_MSG_V01_MAX_MSG_LEN 14
 
@@ -3177,8 +3182,21 @@ struct ipa_wlan_opt_dp_set_wlan_per_info_req_msg_v01 {
   /* Mandatory */
   /*	PARTIAL HDR INFO */
 	__u8 hdr_info[QMI_IPA_MAX_ETH_HDR_SIZE_V01];
+
+  /* Optional */
+  /*	WLAN COOKIE LSB */
+	uint8_t wlan_cookie_lsb_valid;	/**< Must be set to true if wlan_cookie_lsb is being passed */
+	uint32_t wlan_cookie_lsb;
+  /**<   wlan Cookie LSB info */
+	
+  /* Optional */
+  /*	WLAN COOKIE MSB */
+	uint8_t wlan_cookie_msb_valid;	/**< Must be set to true if wlan_cookie_msb is being passed */
+	uint32_t wlan_cookie_msb;
+  /**<   wlan Cookie MSB info */
+
 };
-#define IPA_WLAN_OPT_DP_SET_WLAN_PER_INFO_REQ_MSG_V1_MAX_MSG_LEN 102
+#define IPA_WLAN_OPT_DP_SET_WLAN_PER_INFO_REQ_MSG_V1_MAX_MSG_LEN 116
 
 /** Response Message; Sends QMI_IPA_WLAN_OPT_DATAPATH_SET_WLAN_PER_INFO_REQ */
 struct ipa_wlan_opt_dp_set_wlan_per_info_resp_msg_v01 {

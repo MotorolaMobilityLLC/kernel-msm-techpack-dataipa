@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 /*
  * Copyright (c) 2012-2021, The Linux Foundation. All rights reserved.
- *
- * Copyright (c) 2024 Qualcomm Innovation Center, Inc. All rights reserved.
+ * Copyright (c) 2022-2025 Qualcomm Innovation Center, Inc. All rights reserved.
  */
 
 #ifdef CONFIG_DEBUG_FS
@@ -21,7 +20,7 @@
 #include "ipa_test_module_tsp.h"
 #include "ipahal_tsp.h"
 #endif
-#define IPA_MAX_ENTRY_STRING_LEN 500
+#define IPA_MAX_ENTRY_STRING_LEN 2000
 #define IPA_MAX_MSG_LEN 4096
 #define IPA_DBG_MAX_RULE_IN_TBL 128
 #define IPA_DBG_ACTIVE_CLIENT_BUF_SIZE ((IPA3_ACTIVE_CLIENTS_LOG_LINE_LEN \
@@ -2348,8 +2347,28 @@ static void ipa3_start_read_memory_device(
 	u32 rule_id = 0;
 
 	if (dev->is_ipv6ct_mem) {
+		struct ipa3_ipv6ct_mem *ctm_ptr = (struct ipa3_ipv6ct_mem *) dev;
+		struct ipa3_ct_mem_loc_data *ct_mld_ptr = NULL;
+		u32 *num_ent_ptr;
+		const char *type_ptr;
 
 		IPADBG("In: v6\n");
+
+		if (ctm_ptr->active_table == IPA_NAT_MEM_IN_DDR &&
+			ctm_ptr->ddr_in_use) {
+
+			ct_mld_ptr = &ctm_ptr->mem_loc[IPA_NAT_MEM_IN_DDR];
+			num_ent_ptr = num_ddr_ent_ptr;
+			type_ptr = "DDR based table";
+		}
+
+		if (ctm_ptr->active_table == IPA_NAT_MEM_IN_SRAM &&
+			ctm_ptr->sram_in_use) {
+
+			ct_mld_ptr = &ctm_ptr->mem_loc[IPA_NAT_MEM_IN_SRAM];
+			num_ent_ptr = num_sram_ent_ptr;
+			type_ptr = "SRAM based table";
+		}
 
 		pr_err("%s_Table_Size=%d\n",
 			   dev->name, dev->table_entries + 1);
@@ -2357,25 +2376,41 @@ static void ipa3_start_read_memory_device(
 		pr_err("%s_Expansion_Table_Size=%d\n",
 			   dev->name, dev->expn_table_entries);
 
-		pr_err("\n%s Base Table:\n", dev->name);
+		if (ct_mld_ptr) {
+			pr_err("(%s) %s_Table_Size=%d\n",
+				   type_ptr,
+				   dev->name,
+				   ct_mld_ptr->table_entries + 1);
 
-		if (dev->base_table_addr)
-			ipa3_read_table(
-				dev->base_table_addr,
-				dev->table_entries + 1,
-				num_ddr_ent_ptr,
-				&rule_id,
-				nat_type);
+			pr_err("(%s) %s_Expansion_Table_Size=%d\n",
+				   type_ptr,
+				   dev->name,
+				   ct_mld_ptr->expn_table_entries);
 
-		pr_err("%s Expansion Table:\n", dev->name);
+			pr_err("\n(%s) %s_Base Table:\n",
+				   type_ptr,
+				   dev->name);
 
-		if (dev->expansion_table_addr)
-			ipa3_read_table(
-				dev->expansion_table_addr,
-				dev->expn_table_entries,
-				num_ddr_ent_ptr,
-				&rule_id,
-				nat_type);
+			if (ct_mld_ptr->base_table_addr)
+				ipa3_read_table(
+					ct_mld_ptr->base_table_addr,
+					ct_mld_ptr->table_entries + 1,
+					num_ent_ptr,
+					&rule_id,
+					nat_type);
+
+			pr_err("(%s) %s_Expansion Table:\n",
+				   type_ptr,
+				   dev->name);
+
+			if (ct_mld_ptr->expansion_table_addr)
+				ipa3_read_table(
+					ct_mld_ptr->expansion_table_addr,
+					ct_mld_ptr->expn_table_entries,
+					num_ent_ptr,
+					&rule_id,
+					nat_type);
+		}
 	}
 
 	if (dev->is_nat_mem) {
@@ -2450,9 +2485,23 @@ static void ipa3_finish_read_memory_device(
 	IPADBG("In\n");
 
 	if (dev->is_ipv6ct_mem) {
-		pr_err("Overall number %s entries: %u\n\n",
+
+		struct ipa3_ipv6ct_mem *ctm_ptr = (struct ipa3_ipv6ct_mem *) dev;
+
+		if (num_ddr_entries)
+			pr_err("%s: Overall number of DDR entries: %u\n\n",
+				   dev->name,
+				   num_ddr_entries);
+
+		if (num_sram_entries)
+			pr_err("%s: Overall number of SRAM entries: %u\n\n",
+				   dev->name,
+				   num_sram_entries);
+
+		pr_err("%s: Driver focus changes to DDR(%u) to SRAM(%u)\n",
 			   dev->name,
-			   num_ddr_entries);
+			   ctm_ptr->switch2ddr_cnt,
+			   ctm_ptr->switch2sram_cnt);
 	} else {
 		struct ipa3_nat_mem *nm_ptr = (struct ipa3_nat_mem *) dev;
 
@@ -2675,8 +2724,10 @@ static ssize_t ipa3_read_ipv6ct(
 	loff_t *ppos)
 {
 	struct ipa3_nat_ipv6ct_common_mem *dev = &ipa3_ctx->ipv6ct_mem.dev;
+	struct ipa3_ipv6ct_mem *ctm_ptr = (struct ipa3_ipv6ct_mem *) dev;
 
 	u32 num_ddr_ents, num_sram_ents;
+	bool any_table_active = (ctm_ptr->ddr_in_use || ctm_ptr->sram_in_use);
 
 	num_ddr_ents = num_sram_ents = 0;
 
@@ -2684,7 +2735,7 @@ static ssize_t ipa3_read_ipv6ct(
 
 	pr_err("\n");
 
-	if (!dev->is_dev_init) {
+	if (!dev->is_dev_init || !any_table_active) {
 		pr_err("IPv6 Conntrack not initialized or not supported\n");
 		goto bail;
 	}
@@ -2696,6 +2747,11 @@ static ssize_t ipa3_read_ipv6ct(
 
 	mutex_lock(&dev->lock);
 
+	if (ctm_ptr->sram_in_use) {
+		IPADBG("SRAM based table with client 0, enable clk\n");
+		IPA_ACTIVE_CLIENTS_INC_SPECIAL("SRAM");
+	}
+
 	ipa3_start_read_memory_device(
 		dev,
 		IPAHAL_NAT_IPV6CT,
@@ -2706,6 +2762,11 @@ static ssize_t ipa3_read_ipv6ct(
 		dev,
 		num_ddr_ents,
 		num_sram_ents);
+
+	if (ctm_ptr->sram_in_use) {
+		IPADBG("SRAM based table with client 0, disable clk\n");
+		IPA_ACTIVE_CLIENTS_DEC_SPECIAL("SRAM");
+	}
 
 	mutex_unlock(&dev->lock);
 
