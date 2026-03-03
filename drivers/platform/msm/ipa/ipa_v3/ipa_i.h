@@ -4010,4 +4010,6 @@ int ipa3_update_dma_per_stats(enum ipa_per_stats_type_e stats_type, uint32_t dat
 
 int ipa3_nat_cleanup_cmd(void);
 
+void ipa3_tx_cmd_comp(void *user1, int user2);
+
 #endif /* _IPA3_I_H_ */
