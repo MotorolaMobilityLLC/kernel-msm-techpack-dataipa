@@ -6495,7 +6495,7 @@ static const struct ipa_ep_configuration ipa3_ep_mapping
 	[IPA_7_1][IPA_CLIENT_APPS_WAN_LOW_LAT_PROD] = {
 			true,   IPA_v7_1_GROUP_UL,
 			false,
-			IPA_DPS_HPS_SEQ_TYPE_2ND_PKT_PROCESS_PASS_NO_DEC_UCP,
+			IPA_DPS_HPS_SEQ_TYPE_DMA_ONLY,
 			QMB_MASTER_SELECT_DDR,
 			{ 4 , 6 , 8, 16, IPA_EE_AP, GSI_ESCAPE_BUF_ONLY, 0},
 			IPA_TX_INSTANCE_NA },
