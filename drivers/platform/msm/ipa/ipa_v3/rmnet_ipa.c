@@ -4929,6 +4929,8 @@ static inline int rmnet_ipa3_get_max_wigig_clnt(void)
 	case IPA_HW_v4_11:
 	case IPA_HW_v5_2:
 		return MAX_WIGIG_CLIENTS_IPA_4_11;
+	case IPA_HW_v7_1:
+		return 0;
 	default:
 		return MAX_WIGIG_CLIENTS;
 	}

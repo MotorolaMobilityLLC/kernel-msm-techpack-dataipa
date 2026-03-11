@@ -5823,6 +5823,31 @@ int _ipa_init_sram_v3(void)
 				IPA_MEM_PART(ct_tbl_ofst) - 4);
 		ipa3_sram_set_canary(ipa_sram_mmio,
 				IPA_MEM_PART(ct_tbl_ofst));
+
+		/* Initialize new registers to 0. */
+		if (IPA_MEM_PART(stats_tethering_cfg_size))
+			memset_io((u8*)ipa_sram_mmio + IPA_MEM_PART(stats_tethering_cfg_ofst),
+				0, IPA_MEM_PART(stats_tethering_cfg_size));
+
+		if (IPA_MEM_PART(stats_fnr_cfg_ofst))
+			memset_io((u8*)ipa_sram_mmio + IPA_MEM_PART(stats_fnr_cfg_ofst),
+				0, IPA_MEM_PART(stats_fnr_cfg_size));
+
+		if (IPA_MEM_PART(stats_flt_nonip_ofst))
+			memset_io((u8*)ipa_sram_mmio + IPA_MEM_PART(stats_flt_nonip_ofst),
+				0, IPA_MEM_PART(stats_flt_nonip_size));
+
+		if (IPA_MEM_PART(stats_rt_nonip_ofst))
+			memset_io((u8*)ipa_sram_mmio + IPA_MEM_PART(stats_rt_nonip_ofst),
+				0, IPA_MEM_PART(stats_rt_nonip_size));
+
+		if (IPA_MEM_PART(stats_flt_nonip_cfg_ofst))
+			memset_io((u8*)ipa_sram_mmio + IPA_MEM_PART(stats_flt_nonip_cfg_ofst),
+				0, IPA_MEM_PART(stats_flt_nonip_cfg_size));
+
+		if (IPA_MEM_PART(stats_rt_nonip_cfg_ofst))
+			memset_io((u8*)ipa_sram_mmio + IPA_MEM_PART(stats_rt_nonip_cfg_ofst),
+				0, IPA_MEM_PART(stats_rt_nonip_cfg_size));
 	}
 
 	/* Initialize empty flt/rt table.*/

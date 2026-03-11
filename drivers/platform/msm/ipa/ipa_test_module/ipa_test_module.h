@@ -217,6 +217,8 @@ struct ipa_test_mem_partition {
 	unsigned stats_rt_v6_ofst;
 	unsigned stats_rt_v6_size;
 
+	unsigned ap_stats_drop_ofst;
+	unsigned ap_stats_drop_size;
 	unsigned stats_drop_ofst;
 	unsigned stats_drop_size;
 	unsigned q6_stats_drop_ofst;
@@ -228,6 +230,20 @@ struct ipa_test_mem_partition {
 
 	uint32_t apps_fltrt_empty_tbl_ofst;
 	uint32_t apps_fltrt_empty_tbl_size;
+
+	/* Starting IPA7.0 */
+	u32 stats_tethering_cfg_ofst;
+	u32 stats_tethering_cfg_size;
+	u32 stats_flt_nonip_ofst;
+	u32 stats_flt_nonip_size;
+	u32 stats_rt_nonip_ofst;
+	u32 stats_rt_nonip_size;
+	u32 stats_fnr_cfg_ofst;
+	u32 stats_fnr_cfg_size;
+	u32 stats_flt_nonip_cfg_ofst;
+	u32 stats_flt_nonip_cfg_size;
+	u32 stats_rt_nonip_cfg_ofst;
+	u32 stats_rt_nonip_cfg_size;
 };
 
 int register_lan_interface(void);
