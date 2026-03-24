@@ -5824,6 +5824,12 @@ int _ipa_init_sram_v3(void)
 		ipa3_sram_set_canary(ipa_sram_mmio,
 				IPA_MEM_PART(ct_tbl_ofst));
 	}
+
+	/* Initialize empty flt/rt table.*/
+	if (IPA_MEM_PART(apps_fltrt_empty_tbl_size))
+		memset_io((u8*)ipa_sram_mmio + IPA_MEM_PART(apps_fltrt_empty_tbl_ofst),
+			0, IPA_MEM_PART(apps_fltrt_empty_tbl_size));
+
 	iounmap(ipa_sram_mmio);
 
 	return 0;
