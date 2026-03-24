@@ -8006,14 +8006,19 @@ static struct ipa3_mem_partition ipa_7_1_mem_part = {
 	.apps_hdr_proc_ctx_size = 0x200,
 	.apps_hdr_proc_ctx_size_ddr = 0x0,
 	.stats_quota_q6_ofst = 0x19E8,
-	.stats_quota_q6_size = 0x60,
+	.stats_quota_q6_size = 0x68,
 	 /* Make sure empty table ofst is always > base table address. */
-	.apps_fltrt_empty_tbl_ofst = 0x1A48,
-	.apps_fltrt_empty_tbl_size = 0x20,
-	.stats_quota_ap_ofst = 0x1A68,
-	.stats_quota_ap_size = 0x28,
-	.stats_tethering_ofst = 0x1A90,
-	.stats_tethering_size = 0x3c0,
+	.apps_fltrt_empty_tbl_ofst = 0x1A50,
+	.apps_fltrt_empty_tbl_size = 0x10,
+	/* TODO: need to properly configure register. */
+	.stats_tethering_cfg_ofst = 0x1A50,
+	.stats_tethering_cfg_size = 0x10,
+	.ap_stats_drop_ofst = 0x1A60,
+	.ap_stats_drop_size = 0x40,
+	.stats_quota_ap_ofst = 0x1AA0,
+	.stats_quota_ap_size = 0x0,
+	.stats_tethering_ofst = 0x1AA0,
+	.stats_tethering_size = 0x3b0,
 	.stats_flt_v4_ofst = 0,
 	.stats_flt_v4_size = 0,
 	.stats_flt_v6_ofst = 0,
@@ -8022,6 +8027,21 @@ static struct ipa3_mem_partition ipa_7_1_mem_part = {
 	.stats_rt_v4_size = 0,
 	.stats_rt_v6_ofst = 0,
 	.stats_rt_v6_size = 0,
+	/* TODO: need to properly configure register. */
+	.stats_fnr_cfg_ofst = 0x1A50,
+	.stats_fnr_cfg_size = 0x10,
+	/* TODO: need to properly configure register. */
+	.stats_flt_nonip_ofst = 0x1A50,
+	.stats_flt_nonip_size = 0x10,
+	/* TODO: need to properly configure register. */
+	.stats_rt_nonip_ofst = 0x1A50,
+	.stats_rt_nonip_size = 0x10,
+	/* TODO: need to properly configure register. */
+	.stats_flt_nonip_cfg_ofst = 0x1A50,
+	.stats_flt_nonip_cfg_size = 0x10,
+	/* TODO: need to properly configure register. */
+	.stats_rt_nonip_cfg_ofst = 0x1A50,
+	.stats_rt_nonip_cfg_size = 0x10,
 	.stats_fnr_ofst = 0x1E50,
 	.stats_fnr_size = 0x1000,
 	.stats_drop_ofst = 0x2E50,
@@ -11542,6 +11562,16 @@ int ipa3_init_mem_partition(enum ipa_hw_type type)
 	if (IPA_MEM_PART(stats_drop_ofst) & 7) {
 		IPAERR("DROP STATS OFST 0x%x is unaligned\n",
 			IPA_MEM_PART(stats_drop_ofst));
+		return -ENODEV;
+	}
+
+	IPADBG("AP DROP STATS OFST 0x%x SIZE 0x%x\n",
+	IPA_MEM_PART(ap_stats_drop_ofst),
+		IPA_MEM_PART(ap_stats_drop_size));
+
+	if (IPA_MEM_PART(ap_stats_drop_ofst) & 7) {
+		IPAERR("AP DROP STATS OFST 0x%x is unaligned\n",
+			IPA_MEM_PART(ap_stats_drop_ofst));
 		return -ENODEV;
 	}
 
