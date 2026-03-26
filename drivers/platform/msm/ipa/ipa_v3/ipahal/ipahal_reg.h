@@ -1057,6 +1057,10 @@ static inline u32 ipahal_read_reg(enum ipahal_reg_name reg)
  */
 u32 ipahal_read_ep_reg(enum ipahal_reg_name reg, u32 ep_num);
 
+u32 ipahal_get_ep_bit(u32 ep_num);
+u32 ipahal_get_ep_reg_idx(u32 ep_num);
+bool ipahal_test_ep_bit(u32 reg_val, u32 ep_num);
+
 /*
  * ipahal_write_reg() - Write to reg a raw value
  */

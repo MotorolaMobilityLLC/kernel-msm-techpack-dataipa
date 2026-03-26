@@ -164,6 +164,8 @@ static void ipa3_free_pkt_init_ex(void);
 #if IS_ENABLED(CONFIG_DEEPSLEEP) || IS_ENABLED(CONFIG_HIBERNATION)
 static void ipa3_deepsleep_resume(void);
 static void ipa3_deepsleep_suspend(void);
+static void ipa3_xbl_ipa_init(struct work_struct *work);
+static DECLARE_WORK(ipa3_xbl_init_work, ipa3_xbl_ipa_init);
 #endif
 
 static void ipa3_load_ipa_fw(struct work_struct *work);
@@ -550,6 +552,9 @@ static int ipa_pm_notify(struct notifier_block *b, unsigned long event, void *p)
 
 static struct notifier_block ipa_pm_notifier = {
 	.notifier_call = ipa_pm_notify,
+#if IS_ENABLED(CONFIG_DEEPSLEEP) || IS_ENABLED(CONFIG_HIBERNATION)
+	.priority = INT_MAX,
+#endif
 };
 
 static const struct dev_pm_ops ipa_pm_ops = {
@@ -974,7 +979,7 @@ struct iommu_domain *ipa3_get_eth1_smmu_domain(void)
 }
 
 
-struct iommu_domain *ipa3_get_11ad_smmu_domain(void)
+static struct iommu_domain *ipa3_get_11ad_smmu_domain(void)
 {
 	return ipa3_get_smmu_domain_by_type(IPA_SMMU_CB_11AD);
 }
@@ -4527,7 +4532,7 @@ send:
  * -ENOMEM: failed to allocate memory
  * -EPERM: failed to add the tables
  */
-int ipa3_setup_dflt_rt_tables(void)
+static int ipa3_setup_dflt_rt_tables(void)
 {
 	struct ipa_ioc_add_rt_rule *rt_rule;
 	struct ipa_rt_rule_add *rt_rule_entry;
@@ -6536,7 +6541,7 @@ static long compat_ipa3_nat_ipv6ct_alloc_table(unsigned long arg,
 	return retval;
 }
 
-long compat_ipa3_ioctl(struct file *file, unsigned int cmd, unsigned long arg)
+static long compat_ipa3_ioctl(struct file *file, unsigned int cmd, unsigned long arg)
 {
 	long retval = 0;
 	struct ipa3_ioc_nat_alloc_mem32 nat_mem32;
@@ -7099,7 +7104,7 @@ static void ipa3_handle_gsi_differ_irq(void)
  * ipa3_active_clks_status() - update the current msm bus clock vote
  * status
  */
-int ipa3_active_clks_status(void)
+static int ipa3_active_clks_status(void)
 {
 	return atomic_read(&ipa3_ctx->ipa_clk_vote);
 }
@@ -8606,6 +8611,27 @@ static int ipa3_pil_unload_ipa_fws(void)
 	IPADBG("PIL FW unloading process not initiated as sub_sys is deprecated\n");
 #endif
 	return 0;
+}
+
+static void ipa3_xbl_ipa_init(struct work_struct *work)
+{
+	int result;
+
+	IPAERR("Using XBL boot load for IPA FW\n");
+
+	result = ipa3_attach_to_smmu();
+	if (result) {
+		IPAERR("IPA attach to smmu failed %d\n",
+				result);
+		return;
+	}
+
+	result = ipa3_post_init(&ipa3_res, ipa3_ctx->cdev.dev);
+	if (result) {
+		IPAERR("IPA post init failed %d\n", result);
+		return;
+
+	}
 }
 #endif
 
@@ -12205,6 +12231,10 @@ EXPORT_SYMBOL(ipa_get_lan_rx_napi);
 static void ipa3_deepsleep_suspend(void)
 {
 	IPADBG("Entry\n");
+	if (ipa3_ctx->deepsleep) {
+		IPAERR("Already in deepsleep mode\n");
+		return;
+	}
 	IPA_ACTIVE_CLIENTS_INC_SIMPLE();
 
 	/* To allow default routing table delection using this flag */
@@ -12247,8 +12277,13 @@ static void ipa3_deepsleep_resume(void)
 	/*After deeplseep exit we shouldn't allow delete the default routing table*/
 	ipa3_ctx->deepsleep = false;
 	/*Scheduling WQ to load IPA FW*/
-	queue_work(ipa3_ctx->transport_power_mgmt_wq,
-		&ipa3_fw_loading_work);
+	if (ipa3_ctx->use_xbl_boot) {
+		queue_work(ipa3_ctx->transport_power_mgmt_wq,
+				&ipa3_xbl_init_work);
+	} else {
+		queue_work(ipa3_ctx->transport_power_mgmt_wq,
+				&ipa3_fw_loading_work);
+	}
 	IPADBG("Exit\n");
 }
 #endif

@@ -582,6 +582,9 @@ int ipa3_uc_mhi_send_dl_ul_sync_info(union IpaHwMhiDlUlSyncCmdData_t *cmd);
 int ipa3_uc_mhi_init
 	(void (*ready_cb)(void), void (*wakeup_request_cb)(void));
 void ipa3_uc_mhi_cleanup(void);
+int ipa3_uc_mhi_init_engine(struct ipa_mhi_msi_info *msi, u32 mmio_addr,
+	u32 host_ctrl_addr, u32 host_data_addr, u32 first_ch_idx,
+	u32 first_evt_idx);
 int ipa3_uc_mhi_reset_channel(int channelHandle);
 int ipa3_uc_mhi_suspend_channel(int channelHandle);
 int ipa3_uc_mhi_stop_event_update_channel(int channelHandle);

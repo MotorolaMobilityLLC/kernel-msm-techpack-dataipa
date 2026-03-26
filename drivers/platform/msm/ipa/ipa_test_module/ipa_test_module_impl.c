@@ -110,6 +110,7 @@ int ipa_sys_teardown(u32 clnt_hdl);
 int ipa_sys_update_gsi_hdls(u32 clnt_hdl, unsigned long gsi_ch_hdl,
 	unsigned long gsi_ev_hdl);
 struct device *ipa_get_pdev(void);
+
 enum fops_type {
 	IPA_TEST_REG_CHANNEL,
 	IPA_TEST_DATA_PATH_TEST_CHANNEL,
@@ -268,7 +269,7 @@ static void test_free_mem(struct ipa_mem_buffer *mem)
 	mem->base = NULL;
 }
 
-void print_buff(void *data, size_t size)
+static void print_buff(void *data, size_t size)
 {
 	u8 bytes_in_line = 16;
 	int i, j, num_lines;
@@ -307,7 +308,7 @@ static int channel_open(struct inode *inode, struct file *filp)
 	return 0;
 }
 
-int insert_descriptors_into_rx_endpoints(u32 count)
+static int insert_descriptors_into_rx_endpoints(u32 count)
 {
 	struct channel_dev *rx_channel = NULL;
 	int i, j, res = 0;
@@ -509,7 +510,7 @@ static const struct file_operations ulso_data_path_fops = {
  * in DataPath tests for handling
  * the SKB we will transfer
  */
-int create_channel_device_by_type(
+static int create_channel_device_by_type(
 			const int index,
 			const char *dev_name,
 			struct channel_dev **channel_dev_ptr,
@@ -625,7 +626,7 @@ create_channel_device_failure:
 	return ret;
 }
 
-int create_channel_device(const int index,
+static int create_channel_device(const int index,
 			  const char *dev_name,
 			  struct channel_dev **channel_dev_ptr,
 			  size_t mem_size) {
@@ -660,7 +661,7 @@ bool init_write_done_completion;
  * Inits the kfifo needed for the
  * DataPath tests
  */
-int datapath_ds_init(void)
+static int datapath_ds_init(void)
 {
 	int res = 0;
 	rx_size = RX_SZ;
@@ -1040,7 +1041,7 @@ static void ipa_test_gsi_irq_notify_cb(struct gsi_chan_xfer_notify *notify)
 	IPATEST_DBG("ipa_test_gsi_irq_notify_cb: bytes_xfered %d\n", notify->bytes_xfered);
 }
 
-int connect_ipa_to_apps(struct test_endpoint_sys *rx_ep,
+static int connect_ipa_to_apps(struct test_endpoint_sys *rx_ep,
 			   enum ipa_client_type client,
 			   u32 pipe_index,
 			   unsigned long ipa_gsi_hdl)
@@ -1146,7 +1147,7 @@ int connect_ipa_to_apps(struct test_endpoint_sys *rx_ep,
 	return 0;
 }
 
-int connect_apps_to_ipa(struct test_endpoint_sys *tx_ep,
+static int connect_apps_to_ipa(struct test_endpoint_sys *tx_ep,
 			   enum ipa_client_type client,
 			   u32 pipe_index,
 			   struct ipa_mem_buffer *desc_fifo,
@@ -1244,7 +1245,7 @@ int connect_apps_to_ipa(struct test_endpoint_sys *tx_ep,
 	return 0;
 }
 
-int configure_ipa_endpoint(struct ipa_ep_cfg *ipa_ep_cfg,
+static int configure_ipa_endpoint(struct ipa_ep_cfg *ipa_ep_cfg,
 			   enum ipa_mode_type mode)
 {
 	const char *DEFAULT_ROUTING_TABLE_NAME = "LAN";
@@ -1318,7 +1319,7 @@ int configure_ipa_endpoint(struct ipa_ep_cfg *ipa_ep_cfg,
  * no Header removal/insertion will be
  * made on their data.
 */
-int configure_system_1(void)
+static int configure_system_1(void)
 {
 	int res = 0;
 	struct ipa_ep_cfg ipa_ep_cfg;
@@ -1374,7 +1375,7 @@ fail:
  -> MEM -> /dev/from_ipa_0
 |-> GSI -> MEM -> /dev/from_ipa_1
 */
-int configure_system_2(void)
+static int configure_system_2(void)
 {
 	int res = 0;
 	struct ipa_ep_cfg ipa_ep_cfg;
@@ -1480,7 +1481,7 @@ fail:
 }
 
 /*Configuration used for Header Insertion Tests*/
-int configure_system_5(void)
+static int configure_system_5(void)
 {
 	int res = 0;
 	struct ipa_ep_cfg ipa_ep_cfg;
@@ -1676,7 +1677,7 @@ fail:
 }
 
 /*Configuration Used for USB Integration (on R3PC) */
-int configure_system_6(void)
+static int configure_system_6(void)
 {
 	int res = 0;
 	struct ipa_ep_cfg ipa_ep_cfg;
@@ -1736,7 +1737,7 @@ fail:
  from_ipa_2 transfer TLP aggregated packets
  to_ipa_0, to_ipa_3 & from_ipa_1 transfer raw packets
 */
-int configure_system_8(void)
+static int configure_system_8(void)
 {
 	int res = 0;
 	struct ipa_ep_cfg ipa_ep_cfg;
@@ -1931,7 +1932,7 @@ fail:
  from_ipa_2 transfer MBIM aggregated packets
  to_ipa_0, to_ipa_3 & from_ipa_1 transfer raw packets
 */
-int configure_system_9(void)
+static int configure_system_9(void)
 {
 	int res = 0;
 	struct ipa_ep_cfg ipa_ep_cfg;
@@ -2129,7 +2130,7 @@ fail:
  from_ipa_0, from_ipa_1 transfer IPA_MBIM_AGGR aggregated packets
  to_ipa_0, to_ipa_1 transfer raw packets
 */
-int configure_system_10(void)
+static int configure_system_10(void)
 {
 	int res = 0;
 	struct ipa_ep_cfg ipa_ep_cfg;
@@ -2204,7 +2205,7 @@ fail:
 	return res;
 }
 
-int configure_system_12(void)
+static int configure_system_12(void)
 {
 	int res = 0;
 	struct ipa_ep_cfg ipa_ep_cfg;
@@ -2372,7 +2373,7 @@ fail:
 	return res;
 }
 
-void suspend_handler(enum ipa_irq_type interrupt,
+static void suspend_handler(enum ipa_irq_type interrupt,
 				void *private_data,
 				void *interrupt_data)
 {
@@ -2416,7 +2417,7 @@ void suspend_handler(enum ipa_irq_type interrupt,
  * Then disable USB_CONS EP for creating the suspend interrupt and register
  * a handler for it.
 */
-int configure_system_19(void)
+static int configure_system_19(void)
 {
 	struct ipa_ep_cfg_ctrl ipa_to_usb_ep_cfg_ctrl;
 	int res;
@@ -2448,7 +2449,7 @@ fail:
 	return res;
 }
 
-int configure_system_18(void)
+static int configure_system_18(void)
 {
 	int res = 0;
 	struct ipa_ep_cfg ipa_ep_cfg;
@@ -2525,7 +2526,7 @@ fail:
  * This implementation assumes Single Reader and Single Writer.
  *
  */
-ssize_t exception_kfifo_read(struct file *filp, char __user *buf,
+static ssize_t exception_kfifo_read(struct file *filp, char __user *buf,
 		       size_t count, loff_t *p_pos)
 {
 	int ret = 0;
@@ -2583,7 +2584,7 @@ ssize_t exception_kfifo_read(struct file *filp, char __user *buf,
  * This implementation assumes Single Reader and Single Writer.
  *
  */
-ssize_t exception_kfifo_write(struct file *file, const char __user *buf,
+static ssize_t exception_kfifo_write(struct file *file, const char __user *buf,
 	size_t count, loff_t *ppos)
 {
 	int ret;
@@ -2605,7 +2606,7 @@ static const struct file_operations exception_fops = {
 	.write = exception_kfifo_write,
 };
 
-void notify_upon_exception(void *priv,
+static void notify_upon_exception(void *priv,
 		enum ipa_dp_evt_type evt, unsigned long data)
 {
 	int i = 0;
@@ -2649,7 +2650,7 @@ void notify_upon_exception(void *priv,
 /*
  * This function Inits the KFIFO and the Device Node of the exceptions
  */
-int exception_hdl_init(void)
+static int exception_hdl_init(void)
 {
 	int res = 0;
 	struct notify_cb_data_st *p_notify_cb_data;
@@ -2718,7 +2719,7 @@ int exception_hdl_init(void)
 /*
  * Clear the Exception Device and KFIFO
  */
-void exception_hdl_exit(void)
+static void exception_hdl_exit(void)
 {
 
 	unregister_chrdev_region
@@ -2735,7 +2736,7 @@ void exception_hdl_exit(void)
 }
 
 /* Configuration used for Exception Tests */
-int configure_system_7(void)
+static int configure_system_7(void)
 {
 	int res = 0;
 	struct ipa_ep_cfg ipa_ep_cfg;
@@ -2823,7 +2824,7 @@ fail:
 	return res;
 }
 
-void destroy_channel_device(struct channel_dev *channel_dev)
+static void destroy_channel_device(struct channel_dev *channel_dev)
 {
 	int res = 0;
 	struct device *pdev;
@@ -2878,7 +2879,7 @@ void destroy_channel_device(struct channel_dev *channel_dev)
 	kfree(channel_dev);
 }
 
-void destroy_channel_devices(void)
+static void destroy_channel_devices(void)
 {
 	IPATEST_DBG("-----Tear Down----\n");
 	while (ipa_test->num_tx_channels > 0) {
@@ -2933,7 +2934,7 @@ fail:
 /* add wlan header to ipa */
 
 #define IPA_TO_WLAN_HEADER_NAME "wlan0"
-int add_wlan_header(void)
+static int add_wlan_header(void)
 {
 
 #define IPA_TO_WLAN_HEADER_LEN  34
@@ -3121,7 +3122,7 @@ fail:
  -> MEM -> /dev/from_ipa_0
 |-> GSI -> MEM -> /dev/from_ipa_1
 */
-int configure_system_20(void)
+static int configure_system_20(void)
 {
 	int res = 0;
 	int index = 0;
@@ -3328,7 +3329,7 @@ fail:
  * @note Configure the system by writing a configuration
  * index to the device node /dev/ipa_test
  */
-ssize_t ipa_test_write(struct file *filp, const char __user *buf,
+static ssize_t ipa_test_write(struct file *filp, const char __user *buf,
 		       size_t size, loff_t *f_pos)
 {
 	int ret = 0;
@@ -4557,7 +4558,7 @@ fail_from_alloc:
 
 }
 
-int handle_clean_ioctl(void)
+static int handle_clean_ioctl(void)
 {
 	IPATEST_DBG("cleanning previous configuration\n");
 	destroy_channel_devices();
