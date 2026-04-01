@@ -12,6 +12,7 @@
 #include <linux/debugfs.h>
 #include <linux/delay.h>
 #include <linux/uaccess.h>
+#include <linux/version.h>
 #include "ipa.h"
 #include <linux/vmalloc.h>
 
@@ -2076,7 +2077,11 @@ static void ipa3_q6_clnt_svc_arrive(struct work_struct *work)
 	}
 
 	rc = kernel_connect(ipa_q6_clnt->sock,
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 19, 0)
+		(struct sockaddr_unsized *) &ipa3_qmi_ctx->server_sq,
+#else
 		(struct sockaddr *) &ipa3_qmi_ctx->server_sq,
+#endif
 		sizeof(ipa3_qmi_ctx->server_sq),
 		0);
 
