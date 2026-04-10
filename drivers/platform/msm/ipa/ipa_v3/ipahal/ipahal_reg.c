@@ -220,6 +220,31 @@ static const char *ipareg_name_to_str[IPA_REG_MAX] = {
 	__stringify(IPA_NAT_AND_CONNECTION_TRACKING_CACHE_STATUS),
 	__stringify(IPA_NAT_AND_CONNECTION_TRACKING_CACHE_FLUSH),
 	__stringify(IPA_NAT_AND_CONN_TRACK_CFG),
+	__stringify(IPA_STAT_TETHERING_CFG_BASE_n),
+	__stringify(IPA_STAT_FILTER_NONIP_BASE),
+	__stringify(IPA_STAT_ROUTER_NONIP_BASE),
+	__stringify(IPA_STAT_IPV4_FILTER_ROUTER_MAX_COUNTERS),
+	__stringify(IPA_STAT_IPV6_FILTER_ROUTER_MAX_COUNTERS),
+	__stringify(IPA_STAT_NONIP_FILTER_ROUTER_MAX_COUNTERS),
+	__stringify(IPA_DROP_STAT_TETHERING_BASE_n),
+	__stringify(IPA_DROP_STAT_TETHERING_CFG_BASE_n),
+	__stringify(IPA_DROP_STAT_FILTER_IPV4_BASE),
+	__stringify(IPA_DROP_STAT_FILTER_IPV6_BASE),
+	__stringify(IPA_DROP_STAT_FILTER_NONIP_BASE),
+	__stringify(IPA_DROP_STAT_ROUTER_IPV4_BASE),
+	__stringify(IPA_DROP_STAT_ROUTER_IPV6_BASE),
+	__stringify(IPA_DROP_STAT_ROUTER_NONIP_BASE),
+	__stringify(IPA_DROP_STAT_TETHERING_MASK_EE_n_REG_k),
+	__stringify(IPA_DROP_STAT_IPV4_FILTER_ROUTER_MAX_COUNTERS),
+	__stringify(IPA_DROP_STAT_IPV6_FILTER_ROUTER_MAX_COUNTERS),
+	__stringify(IPA_DROP_STAT_NONIP_FILTER_ROUTER_MAX_COUNTERS),
+	__stringify(IPA_DROP_STAT_NAT_AND_CONN_TRACK_MAX_COUNTERS),
+	__stringify(IPA_STAT_FILTER_IPV4_CFG_BASE),
+	__stringify(IPA_STAT_FILTER_IPV6_CFG_BASE),
+	__stringify(IPA_STAT_ROUTER_IPV4_CFG_BASE),
+	__stringify(IPA_STAT_ROUTER_IPV6_CFG_BASE),
+	__stringify(IPA_STAT_FILTER_NONIP_CFG_BASE),
+	__stringify(IPA_STAT_ROUTER_NONIP_CFG_BASE),
 };
 
 static void ipareg_construct_dummy(enum ipahal_reg_name reg,
@@ -5858,6 +5883,9 @@ static struct ipahal_reg_obj ipahal_reg_objs[IPA_HW_MAX][IPA_REG_MAX] = {
 	[IPA_HW_v7_0][IPA_STAT_TETHERING_BASE_n] = {
 		ipareg_construct_dummy, ipareg_parse_dummy,
 		0x000006F0, 0x4, 0, 0, 0, 0},
+	[IPA_HW_v7_0][IPA_STAT_TETHERING_CFG_BASE_n] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		0x00000750, 0x4, 0, 0, 0, 0},
 	[IPA_HW_v7_0][IPA_STAT_TETHERING_MASK_n] = {
 		ipareg_construct_dummy, ipareg_parse_dummy,
 		-1, 0x4, 0, 0, 0, 0},
@@ -5870,12 +5898,45 @@ static struct ipahal_reg_obj ipahal_reg_objs[IPA_HW_MAX][IPA_REG_MAX] = {
 	[IPA_HW_v7_0][IPA_STAT_FILTER_IPV6_BASE] = {
 		ipareg_construct_dummy, ipareg_parse_dummy,
 		0x00000774, 0, 0, 0, 0, 0},
+	[IPA_HW_v7_0][IPA_STAT_FILTER_NONIP_BASE] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		0x00000778, 0, 0, 0, 0, 0},
 	[IPA_HW_v7_0][IPA_STAT_ROUTER_IPV4_BASE] = {
 		ipareg_construct_dummy, ipareg_parse_dummy,
 		0x00000780, 0, 0, 0, 0, 0},
 	[IPA_HW_v7_0][IPA_STAT_ROUTER_IPV6_BASE] = {
 		ipareg_construct_dummy, ipareg_parse_dummy,
 		0x00000784, 0, 0, 0, 0, 0},
+	[IPA_HW_v7_0][IPA_STAT_ROUTER_NONIP_BASE] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		0x00000788, 0, 0, 0, 0, 0},
+	[IPA_HW_v7_0][IPA_STAT_FILTER_IPV4_CFG_BASE] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		0x000007A0, 0, 0, 0, 0, 0},
+	[IPA_HW_v7_0][IPA_STAT_FILTER_IPV6_CFG_BASE] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		0x000007A4, 0, 0, 0, 0, 0},
+	[IPA_HW_v7_0][IPA_STAT_FILTER_NONIP_CFG_BASE] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		0x000007A8, 0, 0, 0, 0, 0},
+	[IPA_HW_v7_0][IPA_STAT_ROUTER_IPV4_CFG_BASE] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		0x000007B0, 0, 0, 0, 0, 0},
+	[IPA_HW_v7_0][IPA_STAT_ROUTER_IPV6_CFG_BASE] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		0x000007B4, 0, 0, 0, 0, 0},
+	[IPA_HW_v7_0][IPA_STAT_ROUTER_NONIP_CFG_BASE] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		0x000007B8, 0, 0, 0, 0, 0},
+	[IPA_HW_v7_0][IPA_STAT_IPV4_FILTER_ROUTER_MAX_COUNTERS] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		0x0000078C, 0, 0, 0, 0, 0},
+	[IPA_HW_v7_0][IPA_STAT_IPV6_FILTER_ROUTER_MAX_COUNTERS] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		0x00000790, 0, 0, 0, 0, 0},
+	[IPA_HW_v7_0][IPA_STAT_NONIP_FILTER_ROUTER_MAX_COUNTERS] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		0x00000794, 0, 0, 0, 0, 0},
 	[IPA_HW_v7_0][IPA_STAT_DROP_CNT_BASE_n] = {
 		ipareg_construct_dummy, ipareg_parse_dummy,
 		0x00000710, 0x4, 0, 0, 1, 0},
@@ -5885,6 +5946,45 @@ static struct ipahal_reg_obj ipahal_reg_objs[IPA_HW_MAX][IPA_REG_MAX] = {
 	[IPA_HW_v7_0][IPA_STAT_DROP_CNT_MASK_EE_n_REG_k] = {
 		ipareg_construct_dummy, ipareg_parse_dummy,
 		0x000008a0 , 0x10, 0, 0, 1, 0x4},
+	[IPA_HW_v7_0][IPA_DROP_STAT_TETHERING_BASE_n] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		0x00000ac0, 0, 0, 0, 0, 0},
+	[IPA_HW_v7_0][IPA_DROP_STAT_TETHERING_CFG_BASE_n] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		0x00000ad4, 0, 0, 0, 0, 0},
+	[IPA_HW_v7_0][IPA_DROP_STAT_FILTER_IPV4_BASE] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		0x00000aec, 0, 0, 0, 0, 0},
+	[IPA_HW_v7_0][IPA_DROP_STAT_FILTER_IPV6_BASE] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		0x00000aec, 0, 0, 0, 0, 0},
+	[IPA_HW_v7_0][IPA_DROP_STAT_FILTER_NONIP_BASE] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		0x00000af0, 0, 0, 0, 0, 0},
+	[IPA_HW_v7_0][IPA_DROP_STAT_ROUTER_IPV4_BASE] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		0x00000af4, 0, 0, 0, 0, 0},
+	[IPA_HW_v7_0][IPA_DROP_STAT_ROUTER_IPV6_BASE] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		0x00000af8, 0, 0, 0, 0, 0},
+	[IPA_HW_v7_0][IPA_DROP_STAT_ROUTER_NONIP_BASE] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		0x00000afc, 0, 0, 0, 0, 0},
+	[IPA_HW_v7_0][IPA_DROP_STAT_TETHERING_MASK_EE_n_REG_k] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		0x00000b00, 0, 0, 0, 0, 0},
+	[IPA_HW_v7_0][IPA_DROP_STAT_IPV4_FILTER_ROUTER_MAX_COUNTERS] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		0x00000F38, 0, 0, 0, 0, 0},
+	[IPA_HW_v7_0][IPA_DROP_STAT_IPV6_FILTER_ROUTER_MAX_COUNTERS] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		0x00000F3C, 0, 0, 0, 0, 0},
+	[IPA_HW_v7_0][IPA_DROP_STAT_NONIP_FILTER_ROUTER_MAX_COUNTERS] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		0x00000F40, 0, 0, 0, 0, 0},
+	[IPA_HW_v7_0][IPA_DROP_STAT_NAT_AND_CONN_TRACK_MAX_COUNTERS] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		0x00000F44, 0, 0, 0, 0, 0},
 	[IPA_HW_v7_0][IPA_ENDP_INIT_CTRL_n] = {
 		ipareg_construct_endp_init_ctrl_n_v4_0, ipareg_parse_dummy,
 		0x00001000, 0x100, 0, 30, 1, 0},
@@ -6405,7 +6505,10 @@ static struct ipahal_reg_obj ipahal_reg_objs[IPA_HW_MAX][IPA_REG_MAX] = {
 		0x00000800, 0x10, 0, 0, 0, 0x4},
 	[IPA_HW_v7_1][IPA_STAT_TETHERING_BASE_n] = {
 		ipareg_construct_dummy, ipareg_parse_dummy,
-		0x000006F0, 0x4, 0, 0, 0, 0},
+		0x000006F0, 0x4, 0, 0, 1, 0},
+	[IPA_HW_v7_1][IPA_STAT_TETHERING_CFG_BASE_n] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		0x00000750, 0x4, 0, 0, 1, 0},
 	[IPA_HW_v7_1][IPA_STAT_TETHERING_MASK_n] = {
 		ipareg_construct_dummy, ipareg_parse_dummy,
 		-1, 0x4, 0, 0, 0, 0},
@@ -6418,12 +6521,45 @@ static struct ipahal_reg_obj ipahal_reg_objs[IPA_HW_MAX][IPA_REG_MAX] = {
 	[IPA_HW_v7_1][IPA_STAT_FILTER_IPV6_BASE] = {
 		ipareg_construct_dummy, ipareg_parse_dummy,
 		0x00000774, 0, 0, 0, 0, 0},
+	[IPA_HW_v7_1][IPA_STAT_FILTER_NONIP_BASE] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		0x00000778, 0, 0, 0, 0, 0},
 	[IPA_HW_v7_1][IPA_STAT_ROUTER_IPV4_BASE] = {
 		ipareg_construct_dummy, ipareg_parse_dummy,
 		0x00000780, 0, 0, 0, 0, 0},
 	[IPA_HW_v7_1][IPA_STAT_ROUTER_IPV6_BASE] = {
 		ipareg_construct_dummy, ipareg_parse_dummy,
 		0x00000784, 0, 0, 0, 0, 0},
+	[IPA_HW_v7_1][IPA_STAT_ROUTER_NONIP_BASE] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		0x00000788, 0, 0, 0, 0, 0},
+	[IPA_HW_v7_1][IPA_STAT_FILTER_IPV4_CFG_BASE] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		0x000007A0, 0, 0, 0, 0, 0},
+	[IPA_HW_v7_1][IPA_STAT_FILTER_IPV6_CFG_BASE] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		0x000007A4, 0, 0, 0, 0, 0},
+	[IPA_HW_v7_1][IPA_STAT_FILTER_NONIP_CFG_BASE] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		0x000007A8, 0, 0, 0, 0, 0},
+	[IPA_HW_v7_1][IPA_STAT_ROUTER_IPV4_CFG_BASE] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		0x000007B0, 0, 0, 0, 0, 0},
+	[IPA_HW_v7_1][IPA_STAT_ROUTER_IPV6_CFG_BASE] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		0x000007B4, 0, 0, 0, 0, 0},
+	[IPA_HW_v7_1][IPA_STAT_ROUTER_NONIP_CFG_BASE] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		0x000007B8, 0, 0, 0, 0, 0},
+	[IPA_HW_v7_1][IPA_STAT_IPV4_FILTER_ROUTER_MAX_COUNTERS] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		0x0000078C, 0, 0, 0, 0, 0},
+	[IPA_HW_v7_1][IPA_STAT_IPV6_FILTER_ROUTER_MAX_COUNTERS] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		0x00000790, 0, 0, 0, 0, 0},
+	[IPA_HW_v7_1][IPA_STAT_NONIP_FILTER_ROUTER_MAX_COUNTERS] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		0x00000794, 0, 0, 0, 0, 0},
 	[IPA_HW_v7_1][IPA_STAT_DROP_CNT_BASE_n] = {
 		ipareg_construct_dummy, ipareg_parse_dummy,
 		0x00000710, 0x4, 0, 0, 1, 0},
@@ -6433,6 +6569,45 @@ static struct ipahal_reg_obj ipahal_reg_objs[IPA_HW_MAX][IPA_REG_MAX] = {
 	[IPA_HW_v7_1][IPA_STAT_DROP_CNT_MASK_EE_n_REG_k] = {
 		ipareg_construct_dummy, ipareg_parse_dummy,
 		0x000008a0 , 0x10, 0, 0, 1, 0x4},
+	[IPA_HW_v7_1][IPA_DROP_STAT_TETHERING_BASE_n] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		0x00000ac0, 0, 0, 0, 0, 0},
+	[IPA_HW_v7_1][IPA_DROP_STAT_TETHERING_CFG_BASE_n] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		0x00000ad4, 0, 0, 0, 0, 0},
+	[IPA_HW_v7_1][IPA_DROP_STAT_FILTER_IPV4_BASE] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		0x00000aec, 0, 0, 0, 0, 0},
+	[IPA_HW_v7_1][IPA_DROP_STAT_FILTER_IPV6_BASE] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		0x00000aec, 0, 0, 0, 0, 0},
+	[IPA_HW_v7_1][IPA_DROP_STAT_FILTER_NONIP_BASE] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		0x00000af0, 0, 0, 0, 0, 0},
+	[IPA_HW_v7_1][IPA_DROP_STAT_ROUTER_IPV4_BASE] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		0x00000af4, 0, 0, 0, 0, 0},
+	[IPA_HW_v7_1][IPA_DROP_STAT_ROUTER_IPV6_BASE] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		0x00000af8, 0, 0, 0, 0, 0},
+	[IPA_HW_v7_1][IPA_DROP_STAT_ROUTER_NONIP_BASE] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		0x00000afc, 0, 0, 0, 0, 0},
+	[IPA_HW_v7_1][IPA_DROP_STAT_TETHERING_MASK_EE_n_REG_k] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		0x00000b00, 0, 0, 0, 0, 0},
+	[IPA_HW_v7_1][IPA_DROP_STAT_IPV4_FILTER_ROUTER_MAX_COUNTERS] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		0x00000F38, 0, 0, 0, 0, 0},
+	[IPA_HW_v7_1][IPA_DROP_STAT_IPV6_FILTER_ROUTER_MAX_COUNTERS] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		0x00000F3C, 0, 0, 0, 0, 0},
+	[IPA_HW_v7_1][IPA_DROP_STAT_NONIP_FILTER_ROUTER_MAX_COUNTERS] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		0x00000F40, 0, 0, 0, 0, 0},
+	[IPA_HW_v7_1][IPA_DROP_STAT_NAT_AND_CONN_TRACK_MAX_COUNTERS] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		0x00000F44, 0, 0, 0, 0, 0},
 	[IPA_HW_v7_1][IPA_ENDP_INIT_CTRL_n] = {
 		ipareg_construct_endp_init_ctrl_n_v4_0, ipareg_parse_dummy,
 		0x00001000, 0x100, 0, 30, 1, 0},
