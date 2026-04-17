@@ -332,7 +332,7 @@ def define_modules(target, variant):
     )
 
     pkg_install(
-        name = "{}_modules_dist".format(kernel_build_variant),
+        name = "{}_dataipa_modules_dist".format(kernel_build_variant),
         srcs = [":{}_dist_files".format(kernel_build_variant)],
         destdir = "out/target/product/{}/dlkm/lib/modules/".format(target),
     )
