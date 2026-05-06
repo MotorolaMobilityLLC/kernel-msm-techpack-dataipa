@@ -2,7 +2,7 @@
 /*
  * Copyright (c) 2017-2021, The Linux Foundation. All rights reserved.
  *
- * Copyright (c) 2022-2024, Qualcomm Innovation Center, Inc. All rights reserved.
+ * Copyright (c) Qualcomm Technologies, Inc. and/or its subsidiaries.
  */
 
 #include "ipa_wdi3.h"
@@ -818,11 +818,13 @@ int ipa_wdi_conn_pipes_per_inst(struct ipa_wdi_conn_in_params *in,
 fail:
 	ipa_disconnect_wdi_pipe(ipa_wdi_ctx_list[in->hdl]->rx_pipe_hdl);
 fail_connect_pipe:
-	ipa_pm_deregister(ipa_wdi_ctx_list[in->hdl]->ipa_pm_hdl);
-	if (atomic_read(&opt_dpath_info[in->hdl].is_ctrl_cb_registered))
+	if (atomic_read(&opt_dpath_info[in->hdl].is_ctrl_cb_registered)) {
 		ipa_pm_deregister(ipa_wdi_ctx_list[in->hdl]->ipa_pm_hdl_ctrl);
+		ipa_wdi_ctx_list[in->hdl]->ipa_pm_hdl_ctrl = 0;
+	}
 fail_ctrl_pm_register:
 	ipa_pm_deregister(ipa_wdi_ctx_list[in->hdl]->ipa_pm_hdl);
+	ipa_wdi_ctx_list[in->hdl]->ipa_pm_hdl = 0;
 
 fail_setup_sys_pipe:
 	for (j = 0; j < i; j++)
