@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 /*
  * Copyright (c) 2012-2021, The Linux Foundation. All rights reserved.
- * Copyright (c) 2021-2025 Qualcomm Innovation Center, Inc. All rights reserved.
+ * Copyright (c) Qualcomm Technologies, Inc. and/or its subsidiaries.
  */
 #include <linux/ip.h>
 #include <linux/ipv6.h>
@@ -1438,11 +1438,129 @@ static void ipa3_tasklet_find_freepage(unsigned long data)
 
 }
 
+static inline void __trigger_repl_work(struct ipa3_sys_context *sys)
+{
+	int tail, head, avail;
+	u32 thrshld = 0;
+
+	if (atomic_read(&sys->repl->pending))
+		return;
+
+	tail = atomic_read(&sys->repl->tail_idx);
+	head = atomic_read(&sys->repl->head_idx);
+	avail = (tail - head) % sys->repl->capacity;
+
+	thrshld = (sys->ep->client == IPA_CLIENT_APPS_WAN_CONS ||
+				sys->ep->client == IPA_CLIENT_APPS_WAN_COAL_CONS) &&
+				(ipa3_ctx->ipa_wan_skb_page) ?
+				atomic_read(&ipa3_ctx->ipa_temp_pool_capacity) / 2 :
+				sys->repl->capacity / 2;
+
+	if (avail < thrshld) {
+		atomic_set(&sys->repl->pending, 1);
+		queue_work(sys->repl_wq, &sys->repl_work);
+	}
+}
+
+/**
+ * ipa3_release_repl_pages() - Trim the temporary-page repl ring to
+ * new_capacity by returning excess pages to the rmnet memory pool.
+ *
+ * Called when the rmnet pool shrinks so that IPA does not hold more
+ * pre-allocated pages than the pool can sustain.
+ */
+static void ipa3_release_repl_pages(struct ipa3_sys_context *sys,
+	unsigned long new_capacity)
+{
+	u32 head, tail, avail;
+	struct ipa3_rx_pkt_wrapper *rx_pkt;
+
+	if (!sys || !sys->repl || !sys->repl->cache)
+		return;
+
+	cancel_work_sync(&sys->repl_work);
+
+	/*
+	 * Must hold BOTH spinlocks if sys != sys->common_sys to prevent
+	 * the consumer (ipa3_replenish_rx_page_recycle) from racing with
+	 * the tail decrement.
+	 */
+	spin_lock_bh(&sys->spinlock);
+	if (sys->common_sys != sys)
+		spin_lock(&sys->common_sys->spinlock);
+
+	while (1) {
+		head = atomic_read(&sys->repl->head_idx);
+		tail = atomic_read(&sys->repl->tail_idx);
+		avail = (tail - head + sys->repl->capacity) % sys->repl->capacity;
+
+		if (avail <= new_capacity || tail == head)
+			break;
+
+		tail = (tail == 0) ? (sys->repl->capacity - 1) : (tail - 1);
+
+		rx_pkt = sys->repl->cache[tail];
+		sys->repl->cache[tail] = NULL;
+		/* Clear cache slot before updating tail so consumer never
+		 * observes the new tail pointing at a NULL entry. */
+		mb();
+		atomic_set(&sys->repl->tail_idx, tail);
+
+		if (rx_pkt) {
+			if (rx_pkt->page_data.dma_addr)
+				dma_unmap_page(ipa3_ctx->pdev,
+					rx_pkt->page_data.dma_addr,
+					rx_pkt->len, DMA_FROM_DEVICE);
+			if (rx_pkt->page_data.page)
+				rmnet_mem_put_page_entry(rx_pkt->page_data.page);
+			kmem_cache_free(ipa3_ctx->rx_pkt_wrapper_cache, rx_pkt);
+		}
+	}
+
+	if (sys->common_sys != sys)
+		spin_unlock(&sys->common_sys->spinlock);
+	spin_unlock_bh(&sys->spinlock);
+
+	/* Re-enable replenishment so the ring refills up to new_capacity. */
+	__trigger_repl_work(sys);
+}
+
+static void ipa3_rmnet_mem_release_work_fn(struct work_struct *work)
+{
+	int ep_idx;
+	struct ipa3_sys_context *sys;
+	u32 pool_size = atomic_read(&ipa3_ctx->ipa_temp_pool_capacity);
+
+	ep_idx = ipa_get_ep_mapping(IPA_CLIENT_APPS_WAN_COAL_CONS);
+	if (ep_idx == IPA_EP_NOT_ALLOCATED || !ipa3_ctx->ep[ep_idx].valid)
+		ep_idx = ipa_get_ep_mapping(IPA_CLIENT_APPS_WAN_CONS);
+
+	if (ep_idx != IPA_EP_NOT_ALLOCATED && ipa3_ctx->ep[ep_idx].sys) {
+		sys = ipa3_ctx->ep[ep_idx].sys;
+		ipa3_release_repl_pages(sys, pool_size);
+	}
+}
+
 static int ipa3_rmnet_mem_notifier(struct notifier_block *this,
 	unsigned long pool_size, void *ptr)
 {
+	u32 old_capacity;
+
 	IPADBG("New pool size: %lu\n", pool_size);
+
+	old_capacity = atomic_read(&ipa3_ctx->ipa_temp_pool_capacity);
 	atomic_set(&ipa3_ctx->ipa_temp_pool_capacity, pool_size);
+
+	/*
+	 * When the rmnet pool shrinks, excess pages must be returned to the
+	 * pool.  This notifier may be called in atomic context (BH disabled,
+	 * spinlock held by rmnet_mem_adjust), so schedule the blocking
+	 * cleanup work rather than calling ipa3_release_repl_pages() directly,
+	 * which internally calls cancel_work_sync() and may sleep.
+	 */
+	if (pool_size < old_capacity)
+		schedule_work(&ipa3_ctx->rmnet_mem_release_work);
+
 	return NOTIFY_DONE;
 }
 
@@ -1838,7 +1956,12 @@ int ipa_setup_sys_pipe(struct ipa_sys_connect_params *sys_in, u32 *clnt_hdl)
 				IPADBG("Temp pool capacity for client:%d, value:%u\n",
 						sys_in->client,
 						atomic_read(&ipa3_ctx->ipa_temp_pool_capacity));
-				rmnet_mem_register_notifier(&ipa3_rmnet_mem_blk);
+				if (!ipa3_ctx->rmnet_mem_notifier_registered) {
+					INIT_WORK(&ipa3_ctx->rmnet_mem_release_work,
+						ipa3_rmnet_mem_release_work_fn);
+					rmnet_mem_register_notifier(&ipa3_rmnet_mem_blk);
+					ipa3_ctx->rmnet_mem_notifier_registered = true;
+				}
 			}
 			atomic_set(&ep->sys->repl->pending, 0);
 			ep->sys->repl->cache = kcalloc(ep->sys->repl->capacity,
@@ -2693,14 +2816,20 @@ static void ipa3_wq_repl_rx(struct work_struct *work)
 	u32 curr;
 
 	sys = container_of(work, struct ipa3_sys_context, repl_work);
+	spin_lock_bh(&sys->spinlock);
 	atomic_set(&sys->repl->pending, 0);
 	curr = atomic_read(&sys->repl->tail_idx);
+	spin_unlock_bh(&sys->spinlock);
 
 begin:
 	while (1) {
+		spin_lock_bh(&sys->spinlock);
 		next = (curr + 1) % sys->repl->capacity;
-		if (next == atomic_read(&sys->repl->head_idx))
+		if (next == atomic_read(&sys->repl->head_idx)) {
+			spin_unlock_bh(&sys->spinlock);
 			goto fail_kmem_cache_alloc;
+		}
+		spin_unlock_bh(&sys->spinlock);
 
 		rx_pkt = kmem_cache_zalloc(ipa3_ctx->rx_pkt_wrapper_cache,
 					   flag);
@@ -2725,11 +2854,13 @@ begin:
 			goto fail_dma_mapping;
 		}
 
+		spin_lock_bh(&sys->spinlock);
 		sys->repl->cache[curr] = rx_pkt;
 		curr = next;
 		/* ensure write is done before setting tail index */
 		mb();
 		atomic_set(&sys->repl->tail_idx, next);
+		spin_unlock_bh(&sys->spinlock);
 	}
 
 	return;
@@ -2739,6 +2870,7 @@ fail_dma_mapping:
 fail_skb_alloc:
 	kmem_cache_free(ipa3_ctx->rx_pkt_wrapper_cache, rx_pkt);
 fail_kmem_cache_alloc:
+	spin_lock_bh(&sys->spinlock);
 	if (atomic_read(&sys->repl->tail_idx) ==
 			atomic_read(&sys->repl->head_idx)) {
 		if (IPA_CLIENT_IS_WAN_CONS(sys->ep->client))
@@ -2751,8 +2883,10 @@ fail_kmem_cache_alloc:
 			IPA_STATS_INC_CNT(ipa3_ctx->stats.rmnet_ll_repl_rx_empty);
 		pr_err_ratelimited("%s sys=%pK repl ring empty\n",
 				__func__, sys);
+		spin_unlock_bh(&sys->spinlock);
 		goto begin;
 	}
+	spin_unlock_bh(&sys->spinlock);
 }
 
 static struct page *ipa3_alloc_page(
@@ -2891,20 +3025,29 @@ static void ipa3_wq_page_repl(struct work_struct *work)
 	u32 curr;
 
 	sys = container_of(work, struct ipa3_sys_context, repl_work);
+	spin_lock_bh(&sys->spinlock);
 	atomic_set(&sys->repl->pending, 0);
 	curr = atomic_read(&sys->repl->tail_idx);
+	spin_unlock_bh(&sys->spinlock);
 
 begin:
 	while (1) {
+		spin_lock_bh(&sys->spinlock);
 		next = (curr + 1) % sys->repl->capacity;
-		if (unlikely(next == atomic_read(&sys->repl->head_idx)))
+		if (unlikely(next == atomic_read(&sys->repl->head_idx))) {
+			spin_unlock_bh(&sys->spinlock);
 			goto fail_kmem_cache_alloc;
+		}
+		spin_unlock_bh(&sys->spinlock);
+
 		rx_pkt = ipa3_alloc_rx_pkt_page(GFP_KERNEL, true, sys);
 		if (unlikely(!rx_pkt)) {
 			IPAERR("ipa3_alloc_rx_pkt_page fails\n");
 			break;
 		}
 		rx_pkt->sys = sys;
+
+		spin_lock_bh(&sys->spinlock);
 		sys->repl->cache[curr] = rx_pkt;
 		curr = next;
 		/* ensure write is done before setting tail index */
@@ -2914,13 +3057,17 @@ begin:
 			sys->ep->client == IPA_CLIENT_APPS_WAN_COAL_CONS) &&
 			((atomic_read(&sys->repl->tail_idx) -
 			atomic_read(&sys->repl->head_idx)) % sys->repl->capacity) >
-			atomic_read(&ipa3_ctx->ipa_temp_pool_capacity))
+			atomic_read(&ipa3_ctx->ipa_temp_pool_capacity)) {
+			spin_unlock_bh(&sys->spinlock);
 			break;
+		}
+		spin_unlock_bh(&sys->spinlock);
 	}
 
 	return;
 
 fail_kmem_cache_alloc:
+	spin_lock_bh(&sys->spinlock);
 	if (atomic_read(&sys->repl->tail_idx) ==
 			atomic_read(&sys->repl->head_idx)) {
 		if (sys->ep->client == IPA_CLIENT_APPS_WAN_CONS ||
@@ -2930,33 +3077,11 @@ fail_kmem_cache_alloc:
 			IPA_STATS_INC_CNT(ipa3_ctx->stats.rmnet_ll_repl_rx_empty);
 		pr_err_ratelimited("%s sys=%pK wq_repl ring empty\n",
 				__func__, sys);
+		spin_unlock_bh(&sys->spinlock);
 		goto begin;
 	}
+	spin_unlock_bh(&sys->spinlock);
 
-}
-
-static inline void __trigger_repl_work(struct ipa3_sys_context *sys)
-{
-	int tail, head, avail;
-	u32 thrshld = 0;
-
-	if (atomic_read(&sys->repl->pending))
-		return;
-
-	tail = atomic_read(&sys->repl->tail_idx);
-	head = atomic_read(&sys->repl->head_idx);
-	avail = (tail - head) % sys->repl->capacity;
-
-	thrshld = (sys->ep->client == IPA_CLIENT_APPS_WAN_CONS ||
-				sys->ep->client == IPA_CLIENT_APPS_WAN_COAL_CONS) &&
-				(ipa3_ctx->ipa_wan_skb_page) ?
-				atomic_read(&ipa3_ctx->ipa_temp_pool_capacity) / 2 :
-				sys->repl->capacity / 2;
-
-	if (avail < thrshld) {
-		atomic_set(&sys->repl->pending, 1);
-		queue_work(sys->repl_wq, &sys->repl_work);
-	}
 }
 
 static struct ipa3_rx_pkt_wrapper * ipa3_get_free_page
@@ -3093,16 +3218,26 @@ EXPORT_SYMBOL(ipa_unregister_notifier);
 			IPAERR_RL("Unexpected client%d\n", sys->ep->client);
 	}
 
+	spin_lock_bh(&sys->spinlock);
 	rx_len_cached = sys->len;
 	curr_wq = atomic_read(&sys->repl->head_idx);
 
 	while (rx_len_cached < sys->rx_pool_sz) {
 		/* check for an idle page that can be used */
-		if (atomic_read(&sys->common_sys->page_avilable) &&
-			((rx_pkt = ipa3_get_free_page(sys,stats_i)) != NULL)) {
-			ipa3_ctx->stats.page_recycle_stats[stats_i].page_recycled++;
-
-		} else {
+		rx_pkt = NULL;
+		if (atomic_read(&sys->common_sys->page_avilable)) {
+			/*
+			 * Release sys->spinlock before calling ipa3_get_free_page()
+			 * since it acquires sys->common_sys->spinlock, which equals
+			 * sys->spinlock when sys == sys->common_sys (COAL path).
+			 */
+			spin_unlock_bh(&sys->spinlock);
+			rx_pkt = ipa3_get_free_page(sys, stats_i);
+			spin_lock_bh(&sys->spinlock);
+			if (rx_pkt)
+				ipa3_ctx->stats.page_recycle_stats[stats_i].page_recycled++;
+		}
+		if (!rx_pkt) {
 			/*
 			 * Could not find idle page at curr index.
 			 * Allocate a new one.
@@ -3163,6 +3298,7 @@ EXPORT_SYMBOL(ipa_unregister_notifier);
 		IPAERR("failed to provide buffer: %d\n", ret);
 		ipa_assert();
 	}
+	spin_unlock_bh(&sys->spinlock);
 
 	 if (sys->common_buff_pool)
 	 	__trigger_repl_work(sys->common_sys);
@@ -3900,6 +4036,23 @@ static void ipa3_cleanup_rx(struct ipa3_sys_context *sys)
 	}
 	spin_unlock_bh(&sys->spinlock);
 
+	/*
+	 * Stop new notifications and drain any pending release work before
+	 * freeing sys->repl.  cancel_work_sync() and
+	 * rmnet_mem_unregister_notifier() may sleep and must not be called
+	 * while holding the spinlock.
+	 */
+	if (sys->repl &&
+	    (sys->ep->client == IPA_CLIENT_APPS_WAN_CONS ||
+	     sys->ep->client == IPA_CLIENT_APPS_WAN_COAL_CONS) &&
+	    ipa3_ctx->rmnet_mem_notifier_registered) {
+		rmnet_mem_unregister_notifier(&ipa3_rmnet_mem_blk);
+		ipa3_ctx->rmnet_mem_notifier_registered = false;
+		cancel_work_sync(&ipa3_ctx->rmnet_mem_release_work);
+		cancel_work_sync(&sys->repl_work);
+	}
+
+	spin_lock_bh(&sys->spinlock);
 	if (sys->repl) {
 		head = atomic_read(&sys->repl->head_idx);
 		tail = atomic_read(&sys->repl->tail_idx);
@@ -3926,11 +4079,8 @@ static void ipa3_cleanup_rx(struct ipa3_sys_context *sys)
 		kfree(sys->repl->cache);
 		kfree(sys->repl);
 		sys->repl = NULL;
-		if (sys->ep->client == IPA_CLIENT_APPS_WAN_CONS ||
-			sys->ep->client == IPA_CLIENT_APPS_WAN_COAL_CONS) {
-			rmnet_mem_unregister_notifier(&ipa3_rmnet_mem_blk);
-		}
 	}
+	spin_unlock_bh(&sys->spinlock);
 }
 
 static struct sk_buff *ipa3_skb_copy_for_client(struct sk_buff *skb, int len)
