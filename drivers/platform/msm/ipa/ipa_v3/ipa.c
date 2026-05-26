@@ -8110,7 +8110,6 @@ static int ipa3_post_init(const struct ipa3_plat_drv_res *resource_p,
 
 	/* The following will retrieve and save the gsi fw version */
 	ipa_save_gsi_ver();
-	//chirag: uncommented
 
 	/*
 	 * IPA version 3.0 IPAHAL initialized at pre_init as there is no SMMU.
