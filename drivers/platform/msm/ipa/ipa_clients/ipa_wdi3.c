@@ -2076,6 +2076,16 @@ int ipa_wdi_cleanup_per_inst(ipa_wdi_hdl_t hdl)
 		list_del(&entry->link);
 		kfree(entry);
 	}
+
+	/*
+	 * Deregister the uC ready callback so that ipa3_uc_wdi_loaded_handler()
+	 * does not invoke a stale function pointer if the uC loads after the
+	 * WLAN driver has been removed.
+	 *
+	 */
+	if (IPA_CLIENT_IS_WLAN0_INSTANCE(ipa_wdi_ctx_list[hdl]->inst_id))
+		ipa3_uc_dereg_rdyCB();
+
 	atomic_set(&opt_dpath_info[hdl].is_opt_dp_cb_registered, 0);
 	atomic_set(&opt_dpath_info[hdl].is_ctrl_cb_registered, 0);
 	atomic_set(&opt_dpath_info[hdl].num_ctrl_pkts, 0);
