@@ -114,6 +114,8 @@ struct ipa3_qmi_context {
 	uint8_t ul_firewall_indices_list_valid;
 	uint32_t ul_firewall_indices_list_len;
 	uint32_t ul_firewall_indices_list[QMI_IPA_MAX_FILTERS_V01];
+	bool cache_filter_max_flag;
+	bool cache_ul_firewall_max_flag;
 };
 
 struct ipa3_rmnet_mux_val {
