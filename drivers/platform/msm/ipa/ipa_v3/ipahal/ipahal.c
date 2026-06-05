@@ -3443,7 +3443,7 @@ static void ipa_qmap_hdr_parse_v5_5(
 	qmap_data_rslt->vcid = qmap_hdr->qmap5_5.vcid;
 }
 
-void ipa_qmap_hdr_parse_v7_0(
+static void ipa_qmap_hdr_parse_v7_0(
 	union qmap_hdr_u*     qmap_hdr,
 	struct qmap_hdr_data* qmap_data_rslt )
 {
