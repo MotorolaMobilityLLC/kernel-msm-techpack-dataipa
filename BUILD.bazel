@@ -1,5 +1,6 @@
-load(":define_modules.bzl", "define_modules")
+load("@rules_devicetree//devicetree:devicetree_library.bzl", "devicetree_library")
 load("//build/kernel/kleaf:kernel.bzl", "ddk_headers")
+load(":define_modules.bzl", "define_modules")
 
 define_modules("art16k", "consolidate")
 
@@ -71,8 +72,8 @@ ddk_headers(
 ddk_headers(
     name = "include_headers",
     hdrs = [
-        ":ipa_uapi_headers",
         ":ipa_include_headers",
+        ":ipa_uapi_headers",
     ],
 )
 
@@ -127,6 +128,28 @@ ddk_headers(
         "config/dataipa_vendor.h",
     ],
     includes = ["config"],
+)
+
+devicetree_library(
+    name = "dataipa_dt_headers",
+    hdrs = [
+        ":gsi_headers",
+        ":include_headers",
+        ":ipa_clients",
+        ":ipa_headers",
+    ],
+    includes = [
+        "drivers/platform/msm/gsi",
+        "drivers/platform/msm/gsi/gsihal",
+        "drivers/platform/msm/include",
+        "drivers/platform/msm/include/linux",
+        "drivers/platform/msm/include/uapi",
+        "drivers/platform/msm/ipa",
+        "drivers/platform/msm/ipa/ipa_clients",
+        "drivers/platform/msm/ipa/ipa_test_module",
+        "drivers/platform/msm/ipa/ipa_v3",
+        "drivers/platform/msm/ipa/ipa_v3/ipahal",
+    ],
 )
 
 genrule(
