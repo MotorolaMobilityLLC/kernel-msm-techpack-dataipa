@@ -577,7 +577,7 @@ enum ipa_client_type {
 	IPA_CLIENT_WLAN2_QOS_CONS		= 159,
 
 	IPA_CLIENT_WLAN3_QOS_PROD		= 160,
-	IPA_CLIENT_WLAN2_QOS_CONS1		= 160,
+	IPA_CLIENT_WLAN2_QOS_CONS1		= 161,
 
 	IPA_CLIENT_WLAN4_QOS_PROD		= 162,
 
@@ -590,6 +590,9 @@ enum ipa_client_type {
 	IPA_CLIENT_ETHERNET3_QOS_PROD		= 170,
 
 	IPA_CLIENT_CRYPTO_OFFLOAD_PROD		= 172,
+
+	/* uC/Q6 RQoS WA channel (managed by uC similar to IPAv6 IV WA) */
+	IPA_CLIENT_Q6_DL_RQOS_WA_CONS		= 173,
 
 	IPA_CLIENT_PLACEHOLDER
 };
@@ -703,7 +706,8 @@ enum ipa_client_type {
 	(client) == IPA_CLIENT_Q6_UL_NLO_ACK_CONS || \
 	(client) == IPA_CLIENT_Q6_QBAP_STATUS_CONS || \
 	(client) == IPA_CLIENT_Q6_CV2X_CONS || \
-	(client) == IPA_CLIENT_Q6_AUDIO_DMA_MHI_CONS)
+	(client) == IPA_CLIENT_Q6_AUDIO_DMA_MHI_CONS || \
+	(client) == IPA_CLIENT_Q6_DL_RQOS_WA_CONS)
 
 #define IPA_CLIENT_IS_Q6_PROD(client) \
 	((client) == IPA_CLIENT_Q6_LAN_PROD || \
@@ -714,7 +718,8 @@ enum ipa_client_type {
 	(client) == IPA_CLIENT_Q6_DL_NLO_LL_DATA_PROD || \
 	(client) == IPA_CLIENT_Q6_DL_NLO_DATA_PROD || \
 	(client) == IPA_CLIENT_Q6_CV2X_PROD || \
-	(client) == IPA_CLIENT_Q6_AUDIO_DMA_MHI_PROD)
+	(client) == IPA_CLIENT_Q6_AUDIO_DMA_MHI_PROD || \
+	(client) == IPA_CLIENT_Q6_DL_RQOS_WA_PROD)
 
 #define IPA_CLIENT_IS_Q6_NON_ZIP_CONS(client) \
 	((client) == IPA_CLIENT_Q6_LAN_CONS || \
