@@ -81,11 +81,11 @@ static struct notifier_block uc_loaded_notifier = {
 
 int ipa3_wigig_init_i(void)
 {
-	IPADBG("\n");
+	IPADBG_BOOTUP("\n");
 
 	ipa3_uc_register_ready_cb(&uc_loaded_notifier);
 
-	IPADBG("exit\n");
+	IPADBG_BOOTUP("exit\n");
 
 	return 0;
 }
@@ -1977,7 +1977,7 @@ int ipa3_wigig_init_debugfs_i(struct dentry *parent)
 
 	dent = debugfs_create_dir("ipa_wigig", parent);
 	if (IS_ERR_OR_NULL(dent)) {
-		IPAERR("fail to create folder in debug_fs\n");
+		IPAERR_BOOTUP("fail to create folder in debug_fs\n");
 		return -EFAULT;
 	}
 
