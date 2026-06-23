@@ -120,6 +120,7 @@ enum gsi_ver {
 	GSI_VER_6_0 = 13,
 	GSI_VER_7_0 = 14,
 	GSI_VER_7_1 = 15,
+	GSI_VER_7_2 = 16,
 	GSI_VER_MAX,
 };
 

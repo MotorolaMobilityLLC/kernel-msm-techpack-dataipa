@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-2.0-only WITH Linux-syscall-note */
 /*
  * Copyright (c) 2012-2021, The Linux Foundation. All rights reserved.
- * Copyright (c) 2021-2025, Qualcomm Innovation Center, Inc. All rights reserved.
+ * Copyright (c) Qualcomm Technologies, Inc. and/or its subsidiaries.
  */
 
 #ifndef _UAPI_MSM_IPA_H_
@@ -1128,6 +1128,7 @@ enum ipa_rm_resource_name {
  * @IPA_HW_v6_0: IPA hardware version 6.0
  * @IPA_HW_v7_0: IPA hardware version 7.0
  * @IPA_HW_v7_1: IPA hardware version 7.1
+ * @IPA_HW_v7_2: IPA hardware version 7.2
  */
 enum ipa_hw_type {
 	IPA_HW_None = 0,
@@ -1156,9 +1157,10 @@ enum ipa_hw_type {
 	IPA_HW_v6_0 = 25,
 	IPA_HW_v7_0 = 26,
 	IPA_HW_v7_1 = 27,
+	IPA_HW_v7_2 = 28,
 };
 
-#define IPA_HW_MAX (IPA_HW_v7_1 + 1)
+#define IPA_HW_MAX (IPA_HW_v7_2 + 1)
 
 #define IPA_HW_v4_0 IPA_HW_v4_0
 #define IPA_HW_v4_1 IPA_HW_v4_1
@@ -1174,6 +1176,7 @@ enum ipa_hw_type {
 #define IPA_HW_v6_0 IPA_HW_v6_0
 #define IPA_HW_v7_0 IPA_HW_v7_0
 #define IPA_HW_v7_1 IPA_HW_v7_1
+#define IPA_HW_v7_2 IPA_HW_v7_2
 
 /**
  * struct ipa_rule_attrib - attributes of a routing/filtering

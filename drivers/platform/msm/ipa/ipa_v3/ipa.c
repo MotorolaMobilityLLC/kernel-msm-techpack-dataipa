@@ -2,7 +2,7 @@
 /*
  * Copyright (c) 2012-2021, The Linux Foundation. All rights reserved.
  *
- * Copyright (c) 2022-2025 Qualcomm Innovation Center, Inc. All rights reserved.
+ * Copyright (c) Qualcomm Technologies, Inc. and/or its subsidiaries.
  */
 
 #include <linux/clk.h>
@@ -7901,6 +7901,9 @@ static enum gsi_ver ipa3_get_gsi_ver(enum ipa_hw_type ipa_hw_type)
 	case IPA_HW_v7_1:
 		gsi_ver = GSI_VER_7_1;
 		break;
+	case IPA_HW_v7_2:
+		gsi_ver = GSI_VER_7_2;
+		break;
 	default:
 		IPAERR_BOOTUP("No GSI version for ipa type %d\n", ipa_hw_type);
 		WARN_ON(1);
@@ -8219,7 +8222,9 @@ static int ipa3_post_init(const struct ipa3_plat_drv_res *resource_p,
 		ipa3_ctx->ep_flt_bitmap, ipa3_ctx->ep_flt_num);
 
 	/* Assign resource limitation to each group */
-	if (ipa3_ctx->ipa_hw_type == IPA_HW_v7_1)
+	if (ipa3_ctx->ipa_hw_type == IPA_HW_v7_2)
+		ipa3_set_resorce_groups_min_max_limits_v7_2();
+	else if (ipa3_ctx->ipa_hw_type == IPA_HW_v7_1)
 		ipa3_set_resorce_groups_min_max_limits_v7_1();
 	else if (ipa3_ctx->ipa_hw_type == IPA_HW_v7_0)
 		ipa3_set_resorce_groups_min_max_limits_v7_0();
