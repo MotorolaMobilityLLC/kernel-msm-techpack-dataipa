@@ -844,7 +844,6 @@ int ipa3_qmi_filter_request_ex_send(
 	struct ipa_msg_desc req_desc, resp_desc;
 	int rc;
 	int i;
-	static bool cache_filter_max_flag = false;
 
 	/* check if modem up */
 	if (!ipa3_qmi_indication_fin ||
@@ -909,7 +908,7 @@ int ipa3_qmi_filter_request_ex_send(
 	mutex_lock(&ipa3_qmi_lock);
 	if (ipa3_qmi_ctx != NULL) {
 		/* cache the qmi_filter_request */
-		if( cache_filter_max_flag != true ) {
+		if (!ipa3_qmi_ctx->cache_filter_max_flag) {
 			ipa3_qmi_ctx->ipa_install_fltr_rule_req_ex_msg_cache_ptr
 				[ipa3_qmi_ctx->num_ipa_install_fltr_rule_req_ex_msg]
 				= vmalloc(
@@ -927,8 +926,8 @@ int ipa3_qmi_filter_request_ex_send(
 			ipa3_qmi_ctx->num_ipa_install_fltr_rule_req_ex_msg++;
 		}
 		if ( ipa3_qmi_ctx->num_ipa_install_fltr_rule_req_ex_msg == MAX_NUM_QMI_RULE_CACHE )
-		       cache_filter_max_flag = true;
-		ipa3_qmi_ctx->num_ipa_install_fltr_rule_req_ex_msg %= 10;
+		       ipa3_qmi_ctx->cache_filter_max_flag = true;
+		ipa3_qmi_ctx->num_ipa_install_fltr_rule_req_ex_msg %= MAX_NUM_QMI_RULE_CACHE;
 	}
 	mutex_unlock(&ipa3_qmi_lock);
 
@@ -1226,7 +1225,6 @@ int ipa3_qmi_ul_filter_request_send(
 	struct ipa_configure_ul_firewall_rules_resp_msg_v01 resp;
 	struct ipa_msg_desc req_desc, resp_desc;
 	int rc, i;
-	static bool cache_max_flag = false;
 
 	IPAWANDBG("IPACM pass %u rules to Q6\n",
 		req->firewall_rules_list_len);
@@ -1234,7 +1232,7 @@ int ipa3_qmi_ul_filter_request_send(
 	mutex_lock(&ipa3_qmi_lock);
 	if (ipa3_qmi_ctx != NULL) {
 		/* cache the qmi_filter_request */
-		if( cache_max_flag != true ) {
+		if (!ipa3_qmi_ctx->cache_ul_firewall_max_flag) {
 			ipa3_qmi_ctx->ipa_configure_ul_firewall_rules_req_msg_cache_ptr
 			[ipa3_qmi_ctx->num_ipa_configure_ul_firewall_rules_req_msg]
 				= vmalloc(
@@ -1254,7 +1252,7 @@ int ipa3_qmi_ul_filter_request_send(
 			ipa3_qmi_ctx->num_ipa_configure_ul_firewall_rules_req_msg++;
 		}
 		if( ipa3_qmi_ctx->num_ipa_configure_ul_firewall_rules_req_msg == MAX_NUM_QMI_RULE_CACHE )
-			cache_max_flag = true;
+			ipa3_qmi_ctx->cache_ul_firewall_max_flag = true;
 		ipa3_qmi_ctx->num_ipa_configure_ul_firewall_rules_req_msg %=
 			MAX_NUM_QMI_RULE_CACHE;
 	}
@@ -2533,8 +2531,18 @@ void ipa3_qmi_service_exit(void)
 		mutex_lock(&ipa3_qmi_lock);
 	}
 
-	/* clean the QMI msg cache */
+	/* clean the QMI msg cache — free per-slot vmalloc buffers first to
+	 * avoid leaking them when the container struct is freed below.
+	 */
 	if (ipa3_qmi_ctx != NULL) {
+		int i;
+
+		for (i = 0; i < MAX_NUM_QMI_RULE_CACHE; i++) {
+			vfree(ipa3_qmi_ctx->ipa_install_fltr_rule_req_ex_msg_cache_ptr[i]);
+			ipa3_qmi_ctx->ipa_install_fltr_rule_req_ex_msg_cache_ptr[i] = NULL;
+			vfree(ipa3_qmi_ctx->ipa_configure_ul_firewall_rules_req_msg_cache_ptr[i]);
+			ipa3_qmi_ctx->ipa_configure_ul_firewall_rules_req_msg_cache_ptr[i] = NULL;
+		}
 		vfree(ipa3_qmi_ctx);
 		ipa3_qmi_ctx = NULL;
 	}
