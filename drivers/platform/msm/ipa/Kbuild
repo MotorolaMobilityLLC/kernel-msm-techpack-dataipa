@@ -71,6 +71,18 @@ ifneq (,$(filter $(CONFIG_IPA3_REGDUMP_IPA_5_5),y m))
 ipam-$(CONFIG_IPA3_REGDUMP) += ipa_v3/dump/ipa5.5/ipa_reg_dump.o
 endif
 
+ifneq (,$(filter $(CONFIG_IPA3_REGDUMP_IPA_6_0),y m))
+ipam-$(CONFIG_IPA3_REGDUMP) += ipa_v3/dump/ipa6.0/ipa_reg_dump.o
+endif
+
+ifneq (,$(filter $(CONFIG_IPA3_REGDUMP_IPA_7_0),y m))
+ipam-$(CONFIG_IPA3_REGDUMP) += ipa_v3/dump/ipa7.0/ipa_reg_dump.o
+endif
+
+ifneq (,$(filter $(CONFIG_IPA3_REGDUMP_IPA_7_1),y m))
+ipam-$(CONFIG_IPA3_REGDUMP) += ipa_v3/dump/ipa7.1/ipa_reg_dump.o
+endif
+
 ipam-$(CONFIG_IPA_UT) += test/ipa_ut_framework.o test/ipa_test_example.o \
 	test/ipa_test_mhi.o test/ipa_test_dma.o \
 	test/ipa_test_hw_stats.o test/ipa_pm_ut.o \
@@ -87,4 +99,3 @@ obj-$(CONFIG_IPA3) += ipanetm.o
 obj-$(CONFIG_IPA_KERNEL_TESTS_MODULE) += ipatestm.o
 
 obj-y += ipa_v3/ ipa_clients/
-
