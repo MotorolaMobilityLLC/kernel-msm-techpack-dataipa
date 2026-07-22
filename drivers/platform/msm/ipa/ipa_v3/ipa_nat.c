@@ -3094,6 +3094,12 @@ int ipa3_del_ipv6ct_table(
 		goto bail;
 	}
 
+	if (!IPA_VALID_NAT_MEM_IN(nmi)) {
+		IPAERR_RL("Bad ipa3_nat_mem_in type\n");
+		result = -EPERM;
+		goto bail;
+	}
+
 	IPADBG("nmi(%s)\n", ipa3_nat_mem_in_as_str(nmi));
 
 	ct_mld_ptr = &ctm_ptr->mem_loc[nmi];
