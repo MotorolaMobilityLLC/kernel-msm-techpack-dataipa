@@ -3811,6 +3811,7 @@ int ipa3_set_rt_tuple_mask(int tbl_idx, struct ipahal_reg_hash_tuple *tuple);
 void ipa3_set_resorce_groups_min_max_limits(void);
 void ipa3_set_resorce_groups_min_max_limits_v7_0(void);
 void ipa3_set_resorce_groups_min_max_limits_v7_1(void);
+void ipa3_set_resorce_groups_min_max_limits_v7_2(void);
 void ipa3_set_resorce_groups_config(void);
 int ipa3_suspend_apps_pipes(bool suspend);
 void ipa3_force_close_coal(

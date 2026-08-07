@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 /*
  * Copyright (c) 2012-2021, The Linux Foundation. All rights reserved.
- * Copyright (c) 2025 Qualcomm Innovation Center, Inc. All rights reserved.
+ * Copyright (c) Qualcomm Technologies, Inc. and/or its subsidiaries.
  */
 
 #include <linux/init.h>
@@ -6877,6 +6877,596 @@ static struct ipahal_reg_obj ipahal_reg_objs[IPA_HW_MAX][IPA_REG_MAX] = {
 	[IPA_HW_v7_1][IPA_UC_MAILBOX_m_n] = {
 		ipareg_construct_dummy, ipareg_parse_dummy,
 		0x000ce000, 0x4, 0, 0, 0, 0x80},
+
+	/* IPA 7_2*/
+
+	/* IPA_CFG */
+	[IPA_HW_v7_2][IPA_COMP_HW_VERSION] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		0x00000040, 0, 0, 0, 0, 0},
+	[IPA_HW_v7_2][IPA_VERSION] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		0x00000044, 0, 0, 0, 0, 0},
+	[IPA_HW_v7_2][IPA_FLAVOR_0] = {
+		ipareg_construct_dummy, ipareg_parse_ipa_flavor_0,
+		0x00000000, 0, 0, 0, 0, 0},
+	[IPA_HW_v7_2][IPA_FLAVOR_9] = {
+		ipareg_construct_dummy, ipareg_parse_ipa_flavor_9,
+		0x00000024, 0, 0, 0, 0, 0},
+	[IPA_HW_v7_2][IPA_ENABLED_PIPES] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		-1, 0, 0, 0, 0, 0},
+	[IPA_HW_v7_2][IPA_COMP_CFG] = {
+		ipareg_construct_comp_cfg_v7_0, ipareg_parse_comp_cfg_v7_0,
+		0x00000048, 0, 0, 0, 0, 0},
+	[IPA_HW_v7_2][IPA_CLKON_CFG] = {
+		ipareg_construct_clkon_cfg_v4_5, ipareg_parse_clkon_cfg_v4_5,
+		0x00000050, 0, 0, 0, 0, 0},
+	[IPA_HW_v7_2][IPA_ROUTE] = {
+		ipareg_construct_route_v5_0, ipareg_parse_dummy,
+		0x00000054, 0, 0, 0, 0, 0},
+	[IPA_HW_v7_2][IPA_SHARED_MEM_SIZE] = {
+		ipareg_construct_dummy, ipareg_parse_shared_mem_size_v7_0,
+		0x0000005C, 0, 0, 0, 0, 0},
+	[IPA_HW_v7_2][IPA_NAT_TIMER] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		0x00000060, 0, 0, 0, 1, 0},
+	[IPA_HW_v7_2][IPA_TAG_TIMER] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		0x00000064, 0, 0, 0, 1, 0},
+	[IPA_HW_v7_2][IPA_QSB_MAX_WRITES] = {
+		ipareg_construct_qsb_max_writes_v7_0, ipareg_parse_qsb_max_writes_v7_0,
+		0x00000070, 0, 0, 0, 0, 0},
+	[IPA_HW_v7_2][IPA_QSB_MAX_READS] = {
+		ipareg_construct_qsb_max_reads_v7_0, ipareg_parse_qsb_max_reads_v7_0,
+		0x00000074, 0, 0, 0, 0, 0},
+	[IPA_HW_v7_2][IPA_STATE_ENCAPS] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		-1, 0, 0, 0, 0, 0},
+	[IPA_HW_v7_2][IPA_STATE_ACL_1] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		0x00000094, 0, 0, 0, 1, 0},
+	[IPA_HW_v7_2][IPA_STATE_TX_WRAPPER] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		0x000000B0, 0, 0, 0, 1, 0},
+	[IPA_HW_v7_2][IPA_STATE_DECAPS] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		-1, 0, 0, 0, 0, 0},
+	[IPA_HW_v7_2][IPA_STATE_TX1] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		0x0000008c, 0, 0, 0, 1, 0},
+	[IPA_HW_v7_2][IPA_STATE_FETCHER] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		0x000000C4, 0, 0, 0, 1, 0},
+	[IPA_HW_v7_2][IPA_STATE_FETCHER_MASK_0] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		0x000000C8, 0, 0, 0, 1, 0},
+	[IPA_HW_v7_2][IPA_STATE_DFETCHER] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		0x000000CC, 0, 0, 0, 1, 0},
+	[IPA_HW_v7_2][IPA_STATE_ACL] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		0x000000D0, 0, 0, 0, 1, 0},
+	[IPA_HW_v7_2][IPA_STATE] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		0x000000D4, 0, 0, 0, 1, 0},
+	[IPA_HW_v7_2][IPA_STATE_RX_ACTIVE] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		-1, 0, 0, 0, 1, 0},
+	[IPA_HW_v7_2][IPA_STATE_TX0] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		0x000000B4, 0, 0, 0, 1, 0},
+	[IPA_HW_v7_2][IPA_STATE_TX_HOLB_MASK_DPS_TX_1] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		0x00000110, 0, 0, 0, 0, 0},
+	[IPA_HW_v7_2][IPA_STATE_TSP] = {
+		ipareg_construct_dummy, ipareg_parse_state_tsp,
+		0x0000011C, 0, 0, 0, 1, 0},
+	[IPA_HW_v7_2][IPA_STATE_AGGR_ACTIVE] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		-1, 0, 0, 0, 1, 0},
+	[IPA_HW_v7_2][IPA_STATE_AGGR_ACTIVE_n] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		0x00000120, 0x4, 0, 0, 1, 0},
+	[IPA_HW_v7_2][IPA_STATE_GSI_TLV] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		-1, 0, 0, 0, 1, 0},
+	[IPA_HW_v7_2][IPA_STATE_GSI_AOS] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		0x000000D8, 0, 0, 0, 1, 0},
+	[IPA_HW_v7_2][IPA_GENERIC_RAM_ARBITER_PRIORITY] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		0x000004C8, 0, 0, 0, 1, 0},
+	[IPA_HW_v7_2][IPA_STATE_COAL_MASTER_1] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		0x000000FC, 0, 0, 0, 1, 0},
+	[IPA_HW_v7_2][IPA_FILT_ROUT_HASH_EN] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		-1, 0, 0, 0, 0, 0},
+	[IPA_HW_v7_2][IPA_FILT_ROUT_HASH_FLUSH] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		-1, 0, 0, 0, 0, 0},
+	[IPA_HW_v7_2][IPA_FILT_ROUT_CACHE_FLUSH] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		0x00000404, 0, 0, 0, 0, 0 },
+	[IPA_HW_v7_2][IPA_SYS_PKT_PROC_CNTXT_BASE] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		0x00000470, 0, 0, 0, 0, 0},
+	[IPA_HW_v7_2][IPA_LOCAL_PKT_PROC_CNTXT_BASE] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		0x00000478, 0, 0, 0, 0, 0},
+	[IPA_HW_v7_2][IPA_TX_CFG] = {
+		ipareg_construct_tx_cfg_v5_0, ipareg_parse_tx_cfg_v5_0,
+		0x00000488, 0, 0, 0, 0, 0},
+	[IPA_HW_v7_2][IPA_NAT_UC_EXTERNAL_CFG] = {
+		ipareg_construct_nat_uc_external_cfg,
+		ipareg_parse_nat_uc_external_cfg,
+		0x0000048C, 0, 0, 0, 0, 0},
+	[IPA_HW_v7_2][IPA_NAT_UC_LOCAL_CFG] = {
+		ipareg_construct_nat_uc_local_cfg,
+		ipareg_parse_nat_uc_local_cfg,
+		0x00000490, 0, 0, 0, 0, 0},
+	[IPA_HW_v7_2][IPA_NAT_UC_SHARED_CFG] = {
+		ipareg_construct_nat_uc_shared_cfg,
+		ipareg_parse_nat_uc_shared_cfg,
+		0x00000494, 0, 0, 0, 0, 0},
+	[IPA_HW_v7_2][IPA_CONN_TRACK_UC_EXTERNAL_CFG] = {
+		ipareg_construct_conn_track_uc_external_cfg,
+		ipareg_parse_conn_track_uc_external_cfg,
+		0x0000049C, 0, 0, 0, 0, 0},
+	[IPA_HW_v7_2][IPA_CONN_TRACK_UC_LOCAL_CFG] = {
+		ipareg_construct_conn_track_uc_local_cfg,
+		ipareg_parse_conn_track_uc_local_cfg,
+		0x000004A0, 0, 0, 0, 0, 0},
+	[IPA_HW_v7_2][IPA_CONN_TRACK_UC_SHARED_CFG] = {
+		ipareg_construct_conn_track_uc_shared_cfg,
+		ipareg_parse_conn_track_uc_shared_cfg,
+		0x000004A4, 0, 0, 0, 0, 0},
+	[IPA_HW_v7_2][IPA_IDLE_INDICATION_CFG] = {
+		ipareg_construct_idle_indication_cfg, ipareg_parse_dummy,
+		0x000004A8, 0, 0, 0, 0, 0},
+	[IPA_HW_v7_2][IPA_QTIME_TIMESTAMP_CFG] = {
+		ipareg_construct_qtime_timestamp_cfg_v5_5, ipareg_parse_dummy,
+		0x0000004Ac, 0, 0, 0, 1, 0},
+	[IPA_HW_v7_2][IPA_TIMERS_XO_CLK_DIV_CFG] = {
+		ipareg_construct_timers_xo_clk_div_cfg,
+		ipareg_parse_timers_xo_clk_div_cfg,
+		0x0000004B0, 0, 0, 0, 1, 0},
+	[IPA_HW_v7_2][IPA_TIMERS_PULSE_GRAN_CFG] = {
+		ipareg_construct_timers_pulse_gran_cfg_v5_0,
+		ipareg_parse_timers_pulse_gran_cfg_v5_0,
+		0x0000004B4, 0, 0, 0, 1, 0},
+	[IPA_HW_v7_2][IPA_SRC_RSRC_GRP_01_RSRC_TYPE_n] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		-1, 0, 0, 0, 0, 0},
+	[IPA_HW_v7_2][IPA_SRC_RSRC_TYPE_01_CTX_N_DESC_LIST_GRP_n] = {
+		ipareg_construct_src_rsrc_type_01_ctx_n_desc_list_grp_n, ipareg_parse_dummy,
+		0x00000500, 0x20, 4, 0, 0, 0},
+	[IPA_HW_v7_2][IPA_SRC_RSRC_GRP_23_RSRC_TYPE_n] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		-1, 0, 0, 0, 0, 0},
+	[IPA_HW_v7_2][IPA_SRC_RSRC_TYPE_23_DESC_BUFFER_N_HPS_DMAR_GRP_n] = {
+		ipareg_construct_src_rsrc_type_23_desv_buffer_n_hps_dmar_grp_n, ipareg_parse_dummy,
+		0x00000504, 0x20, 4, 0, 0, 0},
+	[IPA_HW_v7_2][IPA_DST_RSRC_GRP_01_RSRC_TYPE_n] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		-1, 0, 0, 0, 0, 0},
+	[IPA_HW_v7_2][IPA_SRC_RSRC_TYPE_4_ACK_ENTRY_GRP_n] = {
+		ipareg_construct_src_rsrc_type_4_ack_entry_grp_n, ipareg_parse_dummy,
+		0x00000508, 0x20, 4, 0, 0, 0},
+	[IPA_HW_v7_2][IPA_SRC_RSRC_GRP_67_RSRC_TYPE_n] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		-1, 0, 0, 0, 0, 0},
+	[IPA_HW_v7_2][IPA_SRC_RSRC_TYPE_CNT_1_ACK_ENTRY_GRP_n] = {
+		ipareg_construct_rsrg_grp_xy_v7_0, ipareg_parse_dummy,
+		0x00000510, 0x20, 0, 0, 0, 0},
+	[IPA_HW_v7_2][IPA_SRC_RSRC_TYPE_CNT_0_WOUT_ACK_ENTRY_GRP_n] = {
+		ipareg_construct_rsrg_grp_xy_v7_0, ipareg_parse_dummy,
+		0x0000050C, 0x20, 0, 0, 0, 0},
+	[IPA_HW_v7_2][IPA_SRC_RSRC_TYPE_AMOUNT_0_WOUT_ACK_ENTRY] = {
+		ipareg_construct_rsrg_grp_xy_v7_0, ipareg_parse_dummy,
+		0x000005F8, 0, 0, 0, 0, 0},
+	[IPA_HW_v7_2][IPA_SRC_RSRC_TYPE_AMOUNT_1_ACK_ENTRY] = {
+		ipareg_construct_rsrg_grp_xy_v7_0, ipareg_parse_dummy,
+		0x000005FC, 0, 0, 0, 0, 0},
+	[IPA_HW_v7_2][IPA_DST_RSRC_GRP_45_RSRC_TYPE_n] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		-1, 0, 0, 0, 0, 0},
+	[IPA_HW_v7_2][IPA_DST_RSRC_TYPE_01_DATA_SCTR_N_DPS_DMAR_GRP_n] = {
+		ipareg_construct_rsrg_grp_xy_v7_0, ipareg_parse_dummy,
+		0x00000c00, 0x10, 6, 0, 0, 0},
+	[IPA_HW_v7_2][IPA_DST_RSRC_GRP_23_RSRC_TYPE_n] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		-1, 0, 0, 0, 0, 0},
+	[IPA_HW_v7_2][IPA_DST_RSRC_TYPE_2_SEG_CTX_GRP_n] = {
+		ipareg_construct_rsrg_grp_xy_v7_0, ipareg_parse_dummy,
+		0x00000c04, 0x10, 6, 0, 0, 0},
+	[IPA_HW_v7_2][IPA_SRC_RSRC_GRP_45_RSRC_TYPE_n] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		-1, 0, 0, 0, 0, 0},
+	[IPA_HW_v7_2][IPA_DST_RSRC_TYPE_CNT_GRP_n] = {
+		ipareg_construct_rsrg_grp_xy_v7_0, ipareg_parse_dummy,
+		0x00000c08, 0x10, 0, 0, 0, 0},
+	[IPA_HW_v7_2][IPA_DST_RSRC_TYPE_AMOUNT] = {
+		ipareg_construct_rsrg_grp_xy_v7_0, ipareg_parse_dummy,
+		0x00000694, 0, 0, 0, 0, 0},
+	[IPA_HW_v7_2][IPA_DST_RSRC_GRP_67_RSRC_TYPE_n] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		-1, 0, 0, 0, 0, 0},
+	[IPA_HW_v7_2][IPA_AGGR_FORCE_CLOSE] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		-1, 0, 0, 0, 0, 0},
+	[IPA_HW_v7_2][IPA_AGGR_FORCE_CLOSE_n] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		0x000006B0, 0x4, 0, 0, 0, 0},
+	[IPA_HW_v7_2][IPA_STAT_QUOTA_BASE_n] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		0x000006D0, 0x4, 0, 0, 0, 0},
+	[IPA_HW_v7_2][IPA_STAT_QUOTA_MASK_n] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		-1, 0x4, 0, 0, 0, 0},
+	[IPA_HW_v7_2][IPA_STAT_QUOTA_MASK_EE_n_REG_k] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		0x00000800, 0x10, 0, 0, 0, 0x4},
+	[IPA_HW_v7_2][IPA_STAT_TETHERING_BASE_n] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		0x000006F0, 0x4, 0, 0, 1, 0},
+	[IPA_HW_v7_2][IPA_STAT_TETHERING_CFG_BASE_n] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		0x00000750, 0x4, 0, 0, 1, 0},
+	[IPA_HW_v7_2][IPA_STAT_TETHERING_MASK_n] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		-1, 0x4, 0, 0, 0, 0},
+	[IPA_HW_v7_2][IPA_STAT_TETHERING_MASK_EE_n_REG_k] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		0x00000850, 0x10, 0, 0, 0, 0x4},
+	[IPA_HW_v7_2][IPA_STAT_FILTER_IPV4_BASE] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		0x00000770, 0, 0, 0, 0, 0},
+	[IPA_HW_v7_2][IPA_STAT_FILTER_IPV6_BASE] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		0x00000774, 0, 0, 0, 0, 0},
+	[IPA_HW_v7_2][IPA_STAT_FILTER_NONIP_BASE] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		0x00000778, 0, 0, 0, 0, 0},
+	[IPA_HW_v7_2][IPA_STAT_ROUTER_IPV4_BASE] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		0x00000780, 0, 0, 0, 0, 0},
+	[IPA_HW_v7_2][IPA_STAT_ROUTER_IPV6_BASE] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		0x00000784, 0, 0, 0, 0, 0},
+	[IPA_HW_v7_2][IPA_STAT_ROUTER_NONIP_BASE] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		0x00000788, 0, 0, 0, 0, 0},
+	[IPA_HW_v7_2][IPA_STAT_FILTER_IPV4_CFG_BASE] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		0x000007A0, 0, 0, 0, 0, 0},
+	[IPA_HW_v7_2][IPA_STAT_FILTER_IPV6_CFG_BASE] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		0x000007A4, 0, 0, 0, 0, 0},
+	[IPA_HW_v7_2][IPA_STAT_FILTER_NONIP_CFG_BASE] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		0x000007A8, 0, 0, 0, 0, 0},
+	[IPA_HW_v7_2][IPA_STAT_ROUTER_IPV4_CFG_BASE] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		0x000007B0, 0, 0, 0, 0, 0},
+	[IPA_HW_v7_2][IPA_STAT_ROUTER_IPV6_CFG_BASE] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		0x000007B4, 0, 0, 0, 0, 0},
+	[IPA_HW_v7_2][IPA_STAT_ROUTER_NONIP_CFG_BASE] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		0x000007B8, 0, 0, 0, 0, 0},
+	[IPA_HW_v7_2][IPA_STAT_IPV4_FILTER_ROUTER_MAX_COUNTERS] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		0x0000078C, 0, 0, 0, 0, 0},
+	[IPA_HW_v7_2][IPA_STAT_IPV6_FILTER_ROUTER_MAX_COUNTERS] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		0x00000790, 0, 0, 0, 0, 0},
+	[IPA_HW_v7_2][IPA_STAT_NONIP_FILTER_ROUTER_MAX_COUNTERS] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		0x00000794, 0, 0, 0, 0, 0},
+	[IPA_HW_v7_2][IPA_STAT_DROP_CNT_BASE_n] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		0x00000710, 0x4, 0, 0, 1, 0},
+	[IPA_HW_v7_2][IPA_STAT_DROP_CNT_MASK_n] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		-1, 0x4, 0, 0, 1, 0},
+	[IPA_HW_v7_2][IPA_STAT_DROP_CNT_MASK_EE_n_REG_k] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		0x000008a0 , 0x10, 0, 0, 1, 0x4},
+	[IPA_HW_v7_2][IPA_DROP_STAT_TETHERING_BASE_n] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		0x00000ac0, 4, 0, 0, 0, 0},
+	[IPA_HW_v7_2][IPA_DROP_STAT_TETHERING_CFG_BASE_n] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		0x00000ad4, 4, 0, 0, 0, 0},
+	[IPA_HW_v7_2][IPA_DROP_STAT_FILTER_IPV4_BASE] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		0x00000ae8, 0, 0, 0, 0, 0},
+	[IPA_HW_v7_2][IPA_DROP_STAT_FILTER_IPV6_BASE] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		0x00000aec, 0, 0, 0, 0, 0},
+	[IPA_HW_v7_2][IPA_DROP_STAT_FILTER_NONIP_BASE] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		0x00000af0, 0, 0, 0, 0, 0},
+	[IPA_HW_v7_2][IPA_DROP_STAT_ROUTER_IPV4_BASE] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		0x00000af4, 0, 0, 0, 0, 0},
+	[IPA_HW_v7_2][IPA_DROP_STAT_ROUTER_IPV6_BASE] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		0x00000af8, 0, 0, 0, 0, 0},
+	[IPA_HW_v7_2][IPA_DROP_STAT_ROUTER_NONIP_BASE] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		0x00000afc, 0, 0, 0, 0, 0},
+	[IPA_HW_v7_2][IPA_DROP_STAT_TETHERING_MASK_EE_n_REG_k] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		0x00000b00, 0x10, 4, 0, 0, 0},
+	[IPA_HW_v7_2][IPA_DROP_STAT_IPV4_FILTER_ROUTER_MAX_COUNTERS] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		0x00000F38, 0, 0, 0, 0, 0},
+	[IPA_HW_v7_2][IPA_DROP_STAT_IPV6_FILTER_ROUTER_MAX_COUNTERS] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		0x00000F3C, 0, 0, 0, 0, 0},
+	[IPA_HW_v7_2][IPA_DROP_STAT_NONIP_FILTER_ROUTER_MAX_COUNTERS] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		0x00000F40, 0, 0, 0, 0, 0},
+	[IPA_HW_v7_2][IPA_DROP_STAT_NAT_AND_CONN_TRACK_MAX_COUNTERS] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		0x00000F44, 0, 0, 0, 0, 0},
+	[IPA_HW_v7_2][IPA_ENDP_INIT_CTRL_n] = {
+		ipareg_construct_endp_init_ctrl_n_v4_0, ipareg_parse_dummy,
+		0x00001000, 0x100, 0, 24, 1, 0},
+	[IPA_HW_v7_2][IPA_ENDP_INIT_CTRL_SCND_n] = {
+		ipareg_construct_endp_init_ctrl_scnd_n, ipareg_parse_dummy,
+		0x00001004, 0x100, 0, 24, 1, 0},
+	[IPA_HW_v7_2][IPA_ENDP_INIT_CFG_n] = {
+		ipareg_construct_endp_init_cfg_n, ipareg_parse_dummy,
+		0x00001008, 0x100, 0, 24, 1, 0},
+	[IPA_HW_v7_2][IPA_ENDP_INIT_NAT_n] = {
+		ipareg_construct_endp_init_nat_n, ipareg_parse_dummy,
+		-1, 0x100, 0, 10, 0, 0},
+	[IPA_HW_v7_2][IPA_ENDP_INIT_HDR_n] = {
+		ipareg_construct_endp_init_hdr_n_v4_9, ipareg_parse_dummy,
+		0x00001010, 0x100, 0, 24, 0, 0},
+	[IPA_HW_v7_2][IPA_ENDP_INIT_HDR_EXT_n] = {
+		ipareg_construct_endp_init_hdr_ext_n_v5_0, ipareg_parse_dummy,
+		0x00001014, 0x100, 0, 24, 1, 0},
+	[IPA_HW_v7_2][IPA_ENDP_INIT_HDR_METADATA_n] = {
+		ipareg_construct_endp_init_hdr_metadata_n,
+		ipareg_parse_dummy,
+		0x0000101c, 0x100, 0, 10, 0, 0},
+	[IPA_HW_v7_2][IPA_ENDP_INIT_MODE_n] = {
+		ipareg_construct_endp_init_mode_n_v5_0, ipareg_parse_dummy,
+		0x00001020, 0x100, 0, 10, 0, 0},
+	[IPA_HW_v7_2][IPA_ENDP_INIT_AGGR_n] = {
+		ipareg_construct_endp_init_aggr_n_v4_5,
+		ipareg_parse_endp_init_aggr_n_v4_5,
+		0x00001024, 0x100, 0, 24, 1, 0},
+	[IPA_HW_v7_2][IPA_ENDP_INIT_DEAGGR_n] = {
+		ipareg_construct_endp_init_deaggr_n_v4_5,
+		ipareg_parse_dummy,
+		0x00001034, 0x100, 0, 10, 0, 0},
+	[IPA_HW_v7_2][IPA_ENDP_INIT_RSRC_GRP_n] = {
+		ipareg_construct_endp_init_rsrc_grp_n_v5_0,
+		ipareg_parse_dummy,
+		0x00001038, 0x100, 0, 24, 0, 0},
+	[IPA_HW_v7_2][IPA_ENDP_INIT_SEQ_n] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		0x0000103C, 0x100, 0, 10, 0, 0},
+	[IPA_HW_v7_2][IPA_ENDP_STATUS_n] = {
+		ipareg_construct_endp_status_n_v5_0, ipareg_parse_dummy,
+		0x00001040, 0x100, 0, 24, 1, 0},
+	[IPA_HW_v7_2][IPA_ENDP_INIT_CONN_TRACK_n] = {
+		ipareg_construct_endp_init_conn_track_n,
+		ipareg_parse_dummy,
+		-1, 0x100, 0, 10, 0, 0},
+	[IPA_HW_v7_2][IPA_ENDP_FILTER_ROUTER_HSH_CFG_n] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		-1, 0x70, 0, 31, 1, 0},
+	[IPA_HW_v7_2][IPA_FILTER_CACHE_CFG_n] = {
+		ipareg_construct_cache_cfg_n, ipareg_parse_cache_cfg_n,
+		0x0000105C , 0x100, 0, 63, 1, 0},
+	[IPA_HW_v7_2][IPA_ROUTER_CACHE_CFG_n] = {
+		ipareg_construct_cache_cfg_n, ipareg_parse_cache_cfg_n,
+		0x00001060 , 0x100, 0, 63, 1, 0},
+	[IPA_HW_v7_2][IPA_ENDP_INIT_CTRL_STATUS_n] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		0x00001068, 0x100, 0, 24, 1, 0},
+	[IPA_HW_v7_2][IPA_ENDP_INIT_HDR_METADATA_MASK_n] = {
+		ipareg_construct_endp_init_hdr_metadata_mask_n,
+		ipareg_parse_dummy,
+		0x00001018, 0x100, 13, 24, 1, 0},
+	[IPA_HW_v7_2][IPA_ENDP_INIT_HOL_BLOCK_EN_n] = {
+		ipareg_construct_endp_init_hol_block_en_n,
+		ipareg_parse_dummy,
+		0x0000102c, 0x100, 13, 24, 1, 0},
+	[IPA_HW_v7_2][IPA_ENDP_INIT_HOL_BLOCK_TIMER_n] = {
+		ipareg_construct_endp_init_hol_block_timer_n_v5_0,
+		ipareg_parse_dummy,
+		0x00001030, 0x100, 13, 24, 1, 0},
+	[IPA_HW_v7_2][IPA_ENDP_INIT_PROD_CFG_n] = {
+		ipareg_construct_endp_init_prod_cfg_n_v5_5, ipareg_parse_endp_init_prod_cfg_n_v5_5,
+		0x0000106C, 0x100, 13, 24, 1, 0},
+	[IPA_HW_v7_2][IPA_COAL_EVICT_LRU] = {
+		ipareg_construct_coal_evict_lru_v5_5, ipareg_parse_coal_evict_lru_v5_5,
+		0x00000A18, 0, 0, 0, 0, 0},
+	[IPA_HW_v7_2][IPA_COAL_MASTER_CFG] = {
+		ipareg_construct_coal_master_cfg, ipareg_parse_coal_master_cfg,
+		0x00000A14, 0, 0, 0, 0, 0},
+	[IPA_HW_v7_2][IPA_COAL_QMAP_CFG] = {
+		ipareg_construct_coal_qmap_cfg, ipareg_parse_coal_qmap_cfg,
+		-1, 0, 0, 0, 0, 0},
+	[IPA_HW_v7_2][IPA_ULSO_CFG_IP_ID_MIN_VALUE_n] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		0x00000A34, 0x4, 0, 2, 0, 0},
+	[IPA_HW_v7_2][IPA_ULSO_CFG_IP_ID_MAX_VALUE_n] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		0x00000A24, 0x4, 0, 2, 0, 0},
+	[IPA_HW_v7_2][IPA_TSP_QM_EXTERNAL_BADDR_LSB] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		0x00005b00, 0, 0, 0, 0, 0},
+	[IPA_HW_v7_2][IPA_TSP_QM_EXTERNAL_BADDR_MSB] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		0x00005b04, 0, 0, 0, 0, 0},
+	[IPA_HW_v7_2][IPA_TSP_QM_EXTERNAL_SIZE] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		0x00005b08, 0, 0, 0, 0, 0},
+	[IPA_HW_v7_2][IPA_TSP_INGRESS_POLICING_CFG] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		0x00005b0C, 0x10, 0, 0, 0, 0},
+	[IPA_HW_v7_2][IPA_TSP_EGRESS_POLICING_CFG] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		0x00005b10, 0x10, 0, 0, 0, 0},
+	[IPA_HW_v7_2][IPA_STAT_TSP_DROP_BASE] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		-1, 0, 0, 0, 0, 0},
+	[IPA_HW_v7_2][IPA_ENDP_INIT_ULSO_CFG_n] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		0x00001070, 0x100, 0, 10, 0, 0},
+	[IPA_HW_v7_2][IPA_ENDP_INIT_NAT_EXC_SUPPRESS_n] = {
+		ipareg_construct_endp_init_nat_exc_suppress_n, ipareg_parse_dummy,
+		0x00001078, 0x100, 0, 10, 0, 0},
+	[IPA_HW_v7_2][IPA_ENDP_INIT_IPSEC_CFG_n] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		0x0000107C, 0x100, 0, 10, 0, 0},
+
+	/* IPA_DEBUG */
+	[IPA_HW_v7_2][IPA_RX_HPS_CLIENTS_MIN_DEPTH_1] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		0x000132C8, 0, 0, 0, 0, 0},
+	[IPA_HW_v7_2][IPA_RX_HPS_CLIENTS_MAX_DEPTH_1] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		0x000132D0, 0, 0, 0, 0, 0},
+	[IPA_HW_v7_2][IPA_RX_HPS_CLIENTS_MIN_DEPTH_0] = {
+		ipareg_construct_rx_hps_clients_depth0_v4_5,
+		ipareg_parse_dummy,
+		0x000132c4, 0, 0, 0, 0, 0},
+	[IPA_HW_v7_2][IPA_RX_HPS_CLIENTS_MAX_DEPTH_0] = {
+		ipareg_construct_rx_hps_clients_depth0_v4_5,
+		ipareg_parse_dummy,
+		0x000132CC, 0, 0, 0, 0, 0},
+	[IPA_HW_v7_2][IPA_DPS_SEQUENCER_FIRST] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		-1, 0, 0, 0, 0, 0},
+	[IPA_HW_v7_2][IPA_DPS_SEQUENCER_LAST] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		-1, 0, 0, 0, 0, 0},
+	[IPA_HW_v7_2][IPA_HPS_SEQUENCER_FIRST] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		-1, 0, 0, 0, 0, 0},
+	[IPA_HW_v7_2][IPA_HPS_SEQUENCER_LAST] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		-1, 0, 0, 0, 0, 0},
+	[IPA_HW_v7_2][IPA_RAM_INGRESS_POLICER_DB_BASE_ADDR] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		-1, 0, 0, 0, 0, 0},
+	[IPA_HW_v7_2][IPA_RAM_EGRESS_SHAPING_PROD_DB_BASE_ADDR] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		-1, 0, 0, 0, 0, 0},
+	[IPA_HW_v7_2][IPA_RAM_EGRESS_SHAPING_TC_DB_BASE_ADDR] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		-1, 0, 0, 0, 0, 0},
+	[IPA_HW_v7_2][IPA_TIERING_CFG] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		0x00013788, 0, 0, 0, 0, 0},
+	[IPA_HW_v7_2][IPA_TIERING_CFG_WR_ONCE_INDICATION] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		0x0001378C, 0, 0, 0, 0, 0},
+	[IPA_HW_v7_2][IPA_ENDP_GSI_CFG1_n] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		0x00013800, 0x4, 0, 30, 0, 0},
+	[IPA_HW_v7_2][IPA_ENDP_GSI_CFG_TLV_n] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		0x00014000, 0x4, 0, 30, 0, 0},
+	[IPA_HW_v7_2][IPA_ENDP_GSI_CFG_AOS_n] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		0x00014400, 0x4, 0, 30, 0, 0},
+
+	/* IPA_EE */
+	[IPA_HW_v7_2][IPA_IRQ_STTS_EE_n] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		0x0001b008, 0x1000, 0, 0, 0, 0},
+	[IPA_HW_v7_2][IPA_IRQ_EN_EE_n] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		0x0001b00c, 0x1000, 0, 0, 0, 0},
+	[IPA_HW_v7_2][IPA_IRQ_CLR_EE_n] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		0x0001b010, 0x1000, 0, 0, 0, 0},
+	[IPA_HW_v7_2][IPA_SNOC_FEC_EE_n] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		0x0001b018, 0x1000, 0, 0, 0, 0},
+	[IPA_HW_v7_2][IPA_SUSPEND_IRQ_INFO_EE_n] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		-1, 0x1000, 0, 0, 0, 0},
+	[IPA_HW_v7_2][IPA_SUSPEND_IRQ_INFO_EE_n_REG_k] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		0x0001b030, 0x1000, 0, 0, 0, 0x4},
+	[IPA_HW_v7_2][IPA_SUSPEND_IRQ_EN_EE_n] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		-1, 0x1000, 0, 0, 0, 0},
+	[IPA_HW_v7_2][IPA_SUSPEND_IRQ_EN_EE_n_REG_k] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		0x0001b050, 0x1000, 0, 0, 0, 0x4},
+	[IPA_HW_v7_2][IPA_SUSPEND_IRQ_CLR_EE_n] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		-1, 0x1000, 0, 0, 0, 0},
+	[IPA_HW_v7_2][IPA_SUSPEND_IRQ_CLR_EE_n_REG_k] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		0x0001b070, 0x1000, 0, 0, 0, 0x4},
+	[IPA_HW_v7_2][IPA_HOLB_DROP_IRQ_INFO_EE_n] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		-1, 0x1000, 0, 0, 0, 0},
+	[IPA_HW_v7_2][IPA_HOLB_DROP_IRQ_EN_EE_n] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		-1, 0x1000, 0, 0, 0, 0},
+	[IPA_HW_v7_2][IPA_HOLB_DROP_IRQ_CLR_EE_n] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		-1, 0x1000, 0, 0, 0, 0},
+	[IPA_HW_v7_2][IPA_IRQ_EE_UC_n] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		0x001b01c, 0x1000, 0, 0, 1, 0},
+	[IPA_HW_v7_2][IPA_FEC_ADDR_EE_n] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		-1, 0, 0, 0, 0, 0},
+	[IPA_HW_v7_2][IPA_FEC_ADDR_MSB_EE_n] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		-1, 0, 0, 0, 0, 0},
+	[IPA_HW_v7_2][IPA_FEC_ATTR_EE_n] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		-1, 0, 0, 0, 0, 0},
+	[IPA_HW_v7_2][IPA_UCP_RESUME] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		-1, 0, 0, 0, 0, 0},
+	[IPA_HW_v7_2][IPA_UCP_RESUME_METADATA] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		-1, 0, 0, 0, 0, 0},
+	[IPA_HW_v7_2][IPA_IPSEC_DECAPS_UC_DRAM_SECTOR_BASE_ADDR] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		-1, 0, 0, 0, 0, 0},
+	[IPA_HW_v7_2][IPA_ENDP_YELLOW_RED_MARKER_CFG_n] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		-1, 0, 0, 0, 0, 0},
+	[IPA_HW_v7_2][IPA_FEC_FATAL_ADDR_EE_n] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		0x0001b020, 0x1000, 0, 0, 1, 0},
+	[IPA_HW_v7_2][IPA_FEC_FATAL_ADDR_MSB_EE_n] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		0x0001b024, 0x1000, 0, 0, 1, 0},
+	[IPA_HW_v7_2][IPA_FEC_FATAL_ATTR_EE_n] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		0x0001b028, 0x1000, 0, 0, 1, 0},
+	[IPA_HW_v7_2][IPA_IRQ_EN_EE_ERROR_FATAL_n] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		0x0001b148, 0x1000, 0, 0, 1, 0},
+
+	/* IPA_RAM */
+	[IPA_HW_v7_2][IPA_SW_AREA_RAM_DIRECT_ACCESS_n] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		0X20000, 0x4, 0, 0, 0, 0},
+	[IPA_HW_v7_2][IPA_UC_MAILBOX_m_n] = {
+		ipareg_construct_dummy, ipareg_parse_dummy,
+		0x000ce000, 0x4, 0, 0, 0, 0x80},
+
 };
 
 /*
@@ -7325,7 +7915,7 @@ void ipahal_get_aggr_force_close_valmask(int ep_idx,
 		IPA_AGGR_FORCE_CLOSE_AGGR_FORCE_CLOSE_PIPE_BITMAP_SHFT_V4_9;
 		bmsk =
 		IPA_AGGR_FORCE_CLOSE_AGGR_FORCE_CLOSE_PIPE_BITMAP_BMSK_V4_9;
-	} else if (ipahal_ctx->hw_type <= IPA_HW_v7_1) {
+	} else if (ipahal_ctx->hw_type <= IPA_HW_v7_2) {
 		u8 reg_idx;
 
 		shft =
