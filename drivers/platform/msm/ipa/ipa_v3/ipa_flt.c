@@ -184,6 +184,17 @@ static int ipa_prep_flt_tbl_for_cmt(enum ipa_ip_type ip,
 	return 0;
 }
 
+static struct ipa3_flt_entry dummy_rule_entry = {
+	.cookie = IPA_FLT_COOKIE,
+	.rule = {
+		.action = IPA_PASS_TO_EXCEPTION,
+		.attrib = {
+			.attrib_mask = IPA_FLT_IS_PURE_ACK,
+		},
+		.rule_type = IPA_FLT_RULE_TYPE_NON_IP,
+	},
+};
+
 /**
  * ipa_translate_flt_tbl_to_hw_fmt() - translate the flt driver structures
  *  (rules and tables) to HW format and fill it in the given buffers
@@ -253,6 +264,36 @@ static int ipa_translate_flt_tbl_to_hw_fmt(enum ipa_ip_type ip,
 					IPAERR("failed to gen HW FLT rule\n");
 					goto hdr_update_fail;
 				}
+
+				/* HW WA for QCTDD12682069:
+				   If the next rule is more than 128B
+				   (size of a single prefetch buffer)
+				   and it will start in the last 8 bytes of a 128B chunk,
+				   add a dummy 16B rule before */
+				if (((tbl_mem_buf - (u8 *)tbl_mem.base) & (ipahal_get_hw_prefetch_buf_size() / 2 - 1)) >=
+				    (ipahal_get_hw_prefetch_buf_size() / 2 - 8) &&
+				    entry->hw_len > ipahal_get_hw_prefetch_buf_size() / 2) {
+					res = ipa3_generate_flt_hw_rule(
+						ip, &dummy_rule_entry, tbl_mem_buf);
+					if (res) {
+						IPAERR("failed to gen dummy HW FLT rule\n");
+						goto hdr_update_fail;
+					}
+					if (tbl_mem_buf + dummy_rule_entry.hw_len + entry->hw_len >
+					    (u8 *)tbl_mem.base + tbl_mem.size) {
+						IPAERR("The table buffer is too small\n");
+						goto hdr_update_fail;
+					}
+					tbl_mem_buf += dummy_rule_entry.hw_len;
+					res = ipa3_generate_flt_hw_rule(
+						ip, entry, tbl_mem_buf);
+					if (res) {
+						IPAERR("failed to gen HW FLT rule\n");
+						goto hdr_update_fail;
+					}
+
+				}
+
 				tbl_mem_buf += entry->hw_len;
 			}
 
