@@ -1156,8 +1156,17 @@ static ssize_t ipa3_read_rt(struct file *file, char __user *ubuf, size_t count,
 			if (ipa3_ctx->ipa_hw_type >= IPA_HW_v5_0)
 				pr_err("close_aggr_irq_mod: %u\n",
 					entry->rule.close_aggr_irq_mod);
-			if (ipa3_ctx->ipa_hw_type >= IPA_HW_v5_5)
-				pr_err("ttl_update: %u\n", entry->rule.ttl_update);
+			if (ipa3_ctx->ipa_hw_type >= IPA_HW_v5_5) {
+				pr_err("ttl_update: %u ", entry->rule.ttl_update);
+				pr_err("qos_class: %u ", entry->rule.qos_class);
+				pr_err("skip_ingress: %u ", entry->rule.skip_ingress);
+			}
+			if (ipa3_ctx->ipa_hw_type >= IPA_HW_v6_0)
+				pr_err("esp_after_udp: %u ", entry->rule.esp_after_udp);
+			if (ipa3_ctx->ipa_hw_type >= IPA_HW_v7_0) {
+				pr_err("hpc_fetch_len: %u ", entry->rule.hpc_fetch_len);
+				pr_err("rule_type: %u ", entry->rule.rule_type);
+			}
 
 			ipa3_attrib_dump(&entry->rule.attrib, ip);
 			i++;
@@ -1224,6 +1233,18 @@ static ssize_t ipa3_read_rt_hw(struct file *file, char __user *ubuf,
 				pr_err("close_aggr_irq_mod: %u ",
 					rules[rl].close_aggr_irq_mod);
 
+			if (ipa3_ctx->ipa_hw_type >= IPA_HW_v5_5) {
+				pr_err("ttl_update: %u\n", rules[rl].ttl_update);
+				pr_err("qos_class: %u\n", rules[rl].qos_class);
+				pr_err("skip_ingress: %u\n", rules[rl].skip_ingress);
+			}
+			if (ipa3_ctx->ipa_hw_type >= IPA_HW_v6_0)
+				pr_err("esp_after_udp: %u\n", rules[rl].esp_after_udp);
+			if (ipa3_ctx->ipa_hw_type >= IPA_HW_v7_0) {
+				pr_err("hpc_fetch_len: %u ", rules[rl].hpc_fetch_len);
+				pr_err("rule_type: 0x%X ", rules[rl].rule_type);
+			}
+
 			if (rules[rl].hdr_type == IPAHAL_RT_RULE_HDR_PROC_CTX)
 				pr_err("proc_ctx:%u attrib_mask:%08x ",
 					rules[rl].hdr_ofst,
@@ -1258,6 +1279,22 @@ static ssize_t ipa3_read_rt_hw(struct file *file, char __user *ubuf,
 		for (rl = 0 ; rl < rules_num ; rl++) {
 			pr_err("rule_idx:%d dst ep:%d L:%u ",
 				rl, rules[rl].dst_pipe_idx, rules[rl].hdr_lcl);
+
+			if (ipa3_ctx->ipa_hw_type >= IPA_HW_v5_0)
+				pr_err("close_aggr_irq_mod: %u ",
+					rules[rl].close_aggr_irq_mod);
+
+			if (ipa3_ctx->ipa_hw_type >= IPA_HW_v5_5) {
+				pr_err("ttl_update: %u ", rules[rl].ttl_update);
+				pr_err("qos_class: %u ", rules[rl].qos_class);
+				pr_err("skip_ingress: %u ", rules[rl].skip_ingress);
+			}
+			if (ipa3_ctx->ipa_hw_type >= IPA_HW_v6_0)
+				pr_err("esp_after_udp: %u ", rules[rl].esp_after_udp);
+			if (ipa3_ctx->ipa_hw_type >= IPA_HW_v7_0) {
+				pr_err("hpc_fetch_len: %u ", rules[rl].hpc_fetch_len);
+				pr_err("rule_type: 0x%X ", rules[rl].rule_type);
+			}
 
 			if (rules[rl].hdr_type == IPAHAL_RT_RULE_HDR_PROC_CTX)
 				pr_err("proc_ctx:%u attrib_mask:%08x ",
