@@ -2306,6 +2306,11 @@ static int ipa_fltrt_generate_hw_rule_bdy_ip6(u16 *en_rule,
 	}
 
 	if (attrib->ext_attrib_mask & IPA_FLT_EXT_NEXT_HDR) {
+		if (IPA_IS_RAN_OUT_OF_EQ(ipa3_0_ihl_ofst_meq32, ihl_ofst_meq32)) {
+			IPAHAL_ERR("ran out of ihl_meq32 eq\n");
+			goto err;
+		}
+
 		*en_rule |= IPA_GET_RULE_EQ_BIT_PTRN(
 			ipa3_0_ihl_ofst_meq32[ihl_ofst_meq32]);
 		/* 134  => offset of Next header after v6 header. */
@@ -3755,6 +3760,17 @@ static int ipa_fltrt_generate_hw_rule_bdy_from_eq_7_0(const struct ipa_ipfltri_r
 	int extra_bytes;
 	u8 *large_params = NULL, *extra_words = NULL;
 	unsigned int lines_to_large_params = 0;
+
+    if (attrib->num_offset_meq_128 > IPA_IPFLTR_NUM_MEQ_128_EQNS ||
+         attrib->num_offset_meq_32 > IPA_IPFLTR_NUM_MEQ_32_EQNS ||
+         attrib->num_ihl_offset_meq_32 > IPA_IPFLTR_NUM_IHL_MEQ_32_EQNS ||
+         attrib->num_ihl_offset_range_16 > IPA_IPFLTR_NUM_IHL_RANGE_16_EQNS) {
+           IPAHAL_ERR_RL(
+                 "eq count out of bounds: meq128=%u meq32=%u ihl_meq32=%u ihl_rng16=%u\n",
+                 attrib->num_offset_meq_128, attrib->num_offset_meq_32,
+                 attrib->num_ihl_offset_meq_32, attrib->num_ihl_offset_range_16);
+           return -EINVAL;
+     }
 
 	extra_bytes = ipa_fltrt_calc_extra_wrd_bytes(attrib);
 	if (extra_bytes > 12) {

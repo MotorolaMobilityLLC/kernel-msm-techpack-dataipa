@@ -1853,6 +1853,11 @@ int ipa3_ipv6ct_init_cmd(
 
 	nmi = init->mem_type;
 
+	if (!IPA_VALID_NAT_MEM_IN(nmi)) {
+		IPAERR_RL("Bad ipa3_nat_mem_in type\n");
+		return -EPERM;
+	}
+
 	IPADBG("nmi(%s)\n", ipa3_nat_mem_in_as_str(nmi));
 
 	IPADBG("tbl_index(%d) table_entries(%u)\n",
