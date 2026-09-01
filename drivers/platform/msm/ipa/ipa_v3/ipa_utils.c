@@ -6872,7 +6872,7 @@ static const struct ipa_ep_configuration ipa3_ep_mapping
 			true,
 			IPA_DPS_HPS_SEQ_TYPE_2ND_PKT_PROCESS_PASS_NO_DEC_UCP,
 			QMB_MASTER_SELECT_DDR,
-			{ 1 , 4 , 8, 16, IPA_EE_AP, GSI_SMART_PRE_FETCH, 3},
+			{ 2 , 4 , 8, 16, IPA_EE_AP, GSI_SMART_PRE_FETCH, 3},
 			IPA_TX_INSTANCE_NA },
 	[IPA_7_2][IPA_CLIENT_APPS_WAN_LOW_LAT_PROD] = {
 			true,   IPA_v7_2_GROUP_UL,
@@ -6957,7 +6957,7 @@ static const struct ipa_ep_configuration ipa3_ep_mapping
 			true,
 			IPA_DPS_HPS_SEQ_TYPE_2ND_PKT_PROCESS_PASS_NO_DEC_UCP,
 			QMB_MASTER_SELECT_DDR,
-			{ 2 , 0 , 25, 33, IPA_EE_AP, GSI_SMART_PRE_FETCH, 3},
+			{ 1 , 0 , 25, 33, IPA_EE_AP, GSI_SMART_PRE_FETCH, 3},
 			IPA_TX_INSTANCE_NA },
 
 	[IPA_7_2][IPA_CLIENT_Q6_WAN_PROD] = {
