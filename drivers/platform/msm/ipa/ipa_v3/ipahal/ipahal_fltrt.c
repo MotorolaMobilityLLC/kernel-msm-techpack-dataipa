@@ -24,6 +24,12 @@
 		IPA_FLT_MAC_SRC_ADDR_802_3 | IPA_FLT_MAC_DST_ADDR_802_1Q | \
 		IPA_FLT_MAC_SRC_ADDR_802_1Q)
 
+#define MAC_ADDR_LEN 6
+#define NON_IHL_EQ_OFFSET_FROM_L2(x) (x | 0x80)
+#define NON_IHL_EQ_OFFSET_FROM_L3(x) (x & 0x7F)
+#define IHL_EQ_OFFSET_FROM_L3(x) (x | 0x80)
+#define IHL_EQ_OFFSET_FROM_L4(x) (x & 0x7F)
+
 static u64 ipa_fltrt_create_flt_bitmap(u64 ep_bitmap)
 {
 	/* At IPA3, there global configuration is possible but not used */
@@ -140,6 +146,9 @@ static int ipa_flt_parse_hw_rule_ipav5_0(u8 *addr,
 static int ipa_flt_parse_hw_rule_ipav5_5(u8 *addr,
 	struct ipahal_flt_rule_entry *rule);
 static int ipa_flt_parse_hw_rule_ipav7_0(u8 *addr, struct ipahal_flt_rule_entry *rule);
+static int ipa_fltrt_generate_hw_rule_bdy_frag(u16 *en_rule,
+	const struct ipa_rule_attrib *attrib,
+	u8 **extra_wrds);
 
 
 #define IPA_IS_RAN_OUT_OF_EQ(__eq_array, __eq_index) \
@@ -1174,7 +1183,7 @@ static int ipa_flt_gen_hw_rule_ipav7_0(struct ipahal_flt_rule_gen_params *params
 
 static int ipa_flt_gen_hw_frag_rule_extra(u16 *en_rule,
 	const struct ipa_rule_attrib *attrib,
-	u8 **extra)
+	u8 **extra_wrds)
 {
 	return 0;
 }
@@ -1550,6 +1559,52 @@ static struct ipahal_fltrt_obj ipahal_fltrt_objs[IPA_HW_MAX] = {
 				[IPA_IS_FRAG] = 15,
 				[IPA_IS_PURE_ACK] = 0,
 			},
+	},
+
+	/* IPAv6.0 */
+	[IPA_HW_v6_0] = {
+			true,
+			IPA3_0_HW_TBL_WIDTH,
+			IPA3_0_HW_TBL_SYSADDR_ALIGNMENT,
+			IPA3_0_HW_TBL_LCLADDR_ALIGNMENT,
+			IPA3_0_HW_TBL_BLK_SIZE_ALIGNMENT,
+			IPA3_0_HW_RULE_START_ALIGNMENT,
+			IPA3_0_HW_TBL_HDR_WIDTH,
+			IPA3_0_HW_TBL_ADDR_MASK,
+			IPA5_0_RULE_MAX_PRIORITY,
+			IPA5_0_RULE_MIN_PRIORITY,
+			IPA3_0_LOW_RULE_ID,
+			IPA3_0_RULE_ID_BIT_LEN,
+			IPA3_0_HW_RULE_BUF_SIZE,
+			ipa_write_64,
+			ipa_fltrt_create_flt_bitmap_v5_0,
+			ipa_fltrt_create_tbl_addr,
+			ipa_fltrt_parse_tbl_addr,
+			ipa_rt_gen_hw_rule_ipav5_5,
+			ipa_flt_gen_hw_rule_ipav5_5,
+			ipa_flt_generate_eq,
+			ipa_flt_gen_hw_frag_rule_extra_ipav6_0,
+			ipa_rt_parse_hw_rule_ipav5_5,
+			ipa_flt_parse_hw_rule_ipav5_5,
+			{
+				[IPA_TOS_EQ] = 0xFF,
+				[IPA_PROTOCOL_EQ] = 1,
+				[IPA_TC_EQ] = 2,
+				[IPA_OFFSET_MEQ128_0] = 3,
+				[IPA_OFFSET_MEQ128_1] = 4,
+				[IPA_OFFSET_MEQ32_0] = 5,
+				[IPA_OFFSET_MEQ32_1] = 6,
+				[IPA_IHL_OFFSET_MEQ32_0] = 7,
+				[IPA_IHL_OFFSET_MEQ32_1] = 8,
+				[IPA_METADATA_COMPARE] = 9,
+				[IPA_IHL_OFFSET_RANGE16_0] = 10,
+				[IPA_IHL_OFFSET_RANGE16_1] = 11,
+				[IPA_IHL_OFFSET_EQ_32] = 12,
+				[IPA_IHL_OFFSET_EQ_16] = 13,
+				[IPA_FL_EQ] = 14,
+				[IPA_IS_FRAG] = 15,
+				[IPA_IS_PURE_ACK] = 0,
+			},
 			IPA3_0_HW_RULE_PREFETCH_BUF_SIZE,
 	},
 
@@ -1695,6 +1750,17 @@ static struct ipahal_fltrt_obj ipahal_fltrt_objs[IPA_HW_MAX] = {
 	},
 };
 
+static int ipa_fltrt_generate_hw_rule_bdy_frag(u16 *en_rule,
+	const struct ipa_rule_attrib *attrib,
+	u8 **extra_wrds)
+{
+	struct ipahal_fltrt_obj *obj;
+
+	obj = &ipahal_fltrt_objs[ipahal_ctx->hw_type];
+
+	return obj->flt_generate_hw_frag_rule_extra(en_rule, attrib, extra_wrds);
+}
+
 static int ipa_flt_generate_eq(enum ipa_ip_type ipt,
 		const struct ipa_rule_attrib *attrib,
 		struct ipa_ipfltri_rule_eq *eq_atrb)
@@ -1759,43 +1825,19 @@ static inline void ipa_fltrt_get_mac_data(const struct ipa_rule_attrib *attrib,
 	uint32_t attrib_mask, u8 *offset, const uint8_t **mac_addr,
 	const uint8_t **mac_addr_mask)
 {
-	if (attrib_mask & IPA_FLT_MAC_DST_ADDR_ETHER_II) {
-		*offset =  0 | 0x80;
+	if (attrib_mask & IPA_FLT_MAC_DST_ADDR_ETHER_II ||
+	    attrib_mask & IPA_FLT_MAC_DST_ADDR_802_3 ||
+	    attrib_mask & IPA_FLT_MAC_DST_ADDR_802_1Q) {
+		*offset =  NON_IHL_EQ_OFFSET_FROM_L2(0);
 		*mac_addr = attrib->dst_mac_addr;
 		*mac_addr_mask = attrib->dst_mac_addr_mask;
 		return;
 	}
 
-	if (attrib_mask & IPA_FLT_MAC_SRC_ADDR_ETHER_II) {
-		*offset =  6 | 0x80;
-		*mac_addr = attrib->src_mac_addr;
-		*mac_addr_mask = attrib->src_mac_addr_mask;
-		return;
-	}
-
-	if (attrib_mask & IPA_FLT_MAC_DST_ADDR_802_3) {
-		*offset =  0 | 0x80;
-		*mac_addr = attrib->dst_mac_addr;
-		*mac_addr_mask = attrib->dst_mac_addr_mask;
-		return;
-	}
-
-	if (attrib_mask & IPA_FLT_MAC_SRC_ADDR_802_3) {
-		*offset =  6 | 0x80;
-		*mac_addr = attrib->src_mac_addr;
-		*mac_addr_mask = attrib->src_mac_addr_mask;
-		return;
-	}
-
-	if (attrib_mask & IPA_FLT_MAC_DST_ADDR_802_1Q) {
-		*offset =  0 | 0x80;
-		*mac_addr = attrib->dst_mac_addr;
-		*mac_addr_mask = attrib->dst_mac_addr_mask;
-		return;
-	}
-
-	if (attrib_mask & IPA_FLT_MAC_SRC_ADDR_802_1Q) {
-		*offset =  6 | 0x80;
+	if (attrib_mask & IPA_FLT_MAC_SRC_ADDR_ETHER_II ||
+	    attrib_mask & IPA_FLT_MAC_SRC_ADDR_802_3 ||
+	    attrib_mask & IPA_FLT_MAC_SRC_ADDR_802_1Q) {
+		*offset =  NON_IHL_EQ_OFFSET_FROM_L2(MAC_ADDR_LEN);
 		*mac_addr = attrib->src_mac_addr;
 		*mac_addr_mask = attrib->src_mac_addr_mask;
 		return;
@@ -1874,8 +1916,8 @@ static inline int ipa_fltrt_generate_vlan_hw_rule_bdy(u16 *en_rule,
 		}
 		*en_rule |= IPA_GET_RULE_EQ_BIT_PTRN(
 			ipa3_0_ofst_meq32[*ofst_meq32]);
-		/* -6 => offset of 802_1Q tag in L2 hdr */
-		*extra = ipa_write_8((u8)12 | 0x80, *extra);//todo: eliad fix properly
+		/* 12 => offset of 802_1Q tag in L2 hdr */
+		*extra = ipa_write_8(NON_IHL_EQ_OFFSET_FROM_L2(MAC_ADDR_LEN * 2), *extra);
 		/* filter vlan packets: 0x8100 TPID + required VLAN ID */
 		vlan_tag = (0x8100 << 16) | (attrib->vlan_id & 0xFFF);
 		*rest = ipa_write_32(0xFFFF0FFF, *rest);
@@ -1919,7 +1961,7 @@ static int ipa_fltrt_generate_hw_rule_bdy_ip4(u16 *en_rule,
 		}
 	}
 
-	if (attrib->attrib_mask & IPA_FLT_PROTOCOL) {
+	if (ipahal_ctx->hw_type < IPA_HW_v7_0 && attrib->attrib_mask & IPA_FLT_PROTOCOL) {
 		*en_rule |= IPA_GET_RULE_EQ_BIT_PTRN(IPA_PROTOCOL_EQ);
 		extra = ipa_write_8(attrib->u.v4.protocol, extra);
 	}
@@ -1979,8 +2021,8 @@ static int ipa_fltrt_generate_hw_rule_bdy_ip4(u16 *en_rule,
 		}
 		*en_rule |= IPA_GET_RULE_EQ_BIT_PTRN(
 			ipa3_0_ofst_meq32[ofst_meq32]);
-		/* -2 => offset of ether type in L2 hdr */
-		extra = ipa_write_8((u8)12 | 0x80, extra);// todo: fix properly
+		/* 12 => offset of ether type in L2 hdr */
+		extra = ipa_write_8(NON_IHL_EQ_OFFSET_FROM_L2(MAC_ADDR_LEN * 2), extra);
 		rest = ipa_write_16(0, rest);
 		rest = ipa_write_16(htons(attrib->ether_type), rest);
 		rest = ipa_write_16(0, rest);
@@ -2160,11 +2202,30 @@ static int ipa_fltrt_generate_hw_rule_bdy_ip4(u16 *en_rule,
 			/*
 			 * 0 => Take the first word. offset of TOS in
 			 * v4 header is 1. MSB bit asserted at IHL means
-			 * to ignore packet IHL and do offset inside IPA header
+			 * to start from the IP header.
 			 */
-			extra = ipa_write_8(0x80, extra);
+			extra = ipa_write_8(IHL_EQ_OFFSET_FROM_L3(0), extra);
 			rest = ipa_write_32(0xFF << 16, rest);
 			rest = ipa_write_32((attrib->u.v4.tos << 16), rest);
+			ihl_ofst_meq32++;
+			tos_done = true;
+		}
+	}
+
+	if (attrib->attrib_mask & IPA_FLT_TOS_MASKED && !tos_done) {
+		if (IPA_IS_RAN_OUT_OF_EQ(ipa3_0_ihl_ofst_meq32, ihl_ofst_meq32)) {
+			IPAHAL_ERR("ran out of ihl_meq32 eq\n");
+		} else {
+			*en_rule |= IPA_GET_RULE_EQ_BIT_PTRN(
+				ipa3_0_ihl_ofst_meq32[ihl_ofst_meq32]);
+			/*
+			 * 0 => Take the first word. offset of TOS in
+			 * v4 header is 1. MSB bit asserted at IHL means
+			 * to start from the IP header.
+			 */
+			extra = ipa_write_8(IHL_EQ_OFFSET_FROM_L3(0), extra);
+			rest = ipa_write_32((attrib->tos_mask << 16), rest);
+			rest = ipa_write_32((attrib->tos_value << 16), rest);
 			ihl_ofst_meq32++;
 			tos_done = true;
 		}
@@ -2184,8 +2245,8 @@ static int ipa_fltrt_generate_hw_rule_bdy_ip4(u16 *en_rule,
 			}
 			*en_rule |= IPA_GET_RULE_EQ_BIT_PTRN(
 				ipa3_0_ihl_ofst_rng16[ihl_ofst_rng16]);
-			/* 130	=> (130 - 128) = 2 offset of length in v4 header */
-			extra = ipa_write_8(130, extra);
+			/* 2 is offset of length in v4 header */
+			extra = ipa_write_8(IHL_EQ_OFFSET_FROM_L3(2), extra);
 			rest = ipa_write_16(attrib->payload_length, rest);
 			rest = ipa_write_16(0, rest);
 			ihl_ofst_rng16++;
@@ -2259,8 +2320,15 @@ static int ipa_fltrt_generate_hw_rule_bdy_ip4(u16 *en_rule,
 		ihl_ofst_rng16++;
 	}
 
-	if (attrib->attrib_mask & IPA_FLT_FRAGMENT)
+	if (ipahal_ctx->hw_type >= IPA_HW_v7_0 &&attrib->attrib_mask & IPA_FLT_PROTOCOL) {
+		*en_rule |= IPA_GET_RULE_EQ_BIT_PTRN(IPA_PROTOCOL_EQ);
+		extra = ipa_write_8(attrib->u.v4.protocol, extra);
+	}
+
+	if (attrib->attrib_mask & IPA_FLT_FRAGMENT) {
+		ipa_fltrt_generate_hw_rule_bdy_frag(en_rule, attrib, &extra);
 		*en_rule |= IPA_GET_RULE_EQ_BIT_PTRN(IPA_IS_FRAG);
+	}
 
 	if (attrib->attrib_mask & IPA_FLT_TOS && !tos_done) {
 		IPAHAL_ERR("could not find equation for tos\n");
@@ -2300,12 +2368,12 @@ static int ipa_fltrt_generate_hw_rule_bdy_ip6(u16 *en_rule,
 			extra = ipa_write_8(0, extra);
 	}
 
-	if (attrib->attrib_mask & IPA_FLT_NEXT_HDR) {
+	if (ipahal_ctx->hw_type < IPA_HW_v7_0 && attrib->attrib_mask & IPA_FLT_NEXT_HDR) {
 		*en_rule |= IPA_GET_RULE_EQ_BIT_PTRN(IPA_PROTOCOL_EQ);
 		extra = ipa_write_8(attrib->u.v6.next_hdr, extra);
 	}
 
-	if (attrib->ext_attrib_mask & IPA_FLT_EXT_NEXT_HDR) {
+	if (ipahal_ctx->hw_type < IPA_HW_v7_0 && attrib->ext_attrib_mask & IPA_FLT_EXT_NEXT_HDR) {
 		if (IPA_IS_RAN_OUT_OF_EQ(ipa3_0_ihl_ofst_meq32, ihl_ofst_meq32)) {
 			IPAHAL_ERR("ran out of ihl_meq32 eq\n");
 			goto err;
@@ -2313,8 +2381,8 @@ static int ipa_fltrt_generate_hw_rule_bdy_ip6(u16 *en_rule,
 
 		*en_rule |= IPA_GET_RULE_EQ_BIT_PTRN(
 			ipa3_0_ihl_ofst_meq32[ihl_ofst_meq32]);
-		/* 134  => offset of Next header after v6 header. */
-		extra = ipa_write_8(134, extra);
+		/* 6 => offset of "next header" in IPv6 header */
+		extra = ipa_write_8(IHL_EQ_OFFSET_FROM_L3(6), extra);
 		rest = ipa_write_32(0xFF000000, rest);
 		rest = ipa_write_32(attrib->u.v6.next_hdr << 24, rest);
 		extra = ipa_write_8(attrib->u.v6.next_hdr, extra);
@@ -2397,8 +2465,8 @@ static int ipa_fltrt_generate_hw_rule_bdy_ip6(u16 *en_rule,
 		}
 		*en_rule |= IPA_GET_RULE_EQ_BIT_PTRN(
 			ipa3_0_ofst_meq32[ofst_meq32]);
-		/* -2 => offset of ether type in L2 hdr */
-		extra = ipa_write_8((u8)12 | 0x80, extra);// todo: fix properly
+		/* 12 => offset of ether type in L2 hdr */
+		extra = ipa_write_8(NON_IHL_EQ_OFFSET_FROM_L2(MAC_ADDR_LEN * 2), extra);
 		rest = ipa_write_16(0, rest);
 		rest = ipa_write_16(htons(attrib->ether_type), rest);
 		rest = ipa_write_16(0, rest);
@@ -2409,6 +2477,22 @@ static int ipa_fltrt_generate_hw_rule_bdy_ip6(u16 *en_rule,
 	if (ipa_fltrt_generate_vlan_hw_rule_bdy(en_rule, attrib, &ofst_meq32,
 		&extra, &rest))
 		goto err;
+
+	if (ipahal_ctx->hw_type >= IPA_HW_v7_0 && attrib->ext_attrib_mask & IPA_FLT_EXT_NEXT_HDR) {
+		if (IPA_IS_RAN_OUT_OF_EQ(ipa3_0_ihl_ofst_meq32, ihl_ofst_meq32)) {
+			IPAHAL_ERR("ran out of ihl_meq32 eq\n");
+			goto err;
+		}
+
+		*en_rule |= IPA_GET_RULE_EQ_BIT_PTRN(
+			ipa3_0_ihl_ofst_meq32[ihl_ofst_meq32]);
+		/* 6 => offset of "next header" in IPv6 header */
+		extra = ipa_write_8(IHL_EQ_OFFSET_FROM_L3(6), extra);
+		rest = ipa_write_32(0xFF000000, rest);
+		rest = ipa_write_32(attrib->u.v6.next_hdr << 24, rest);
+		extra = ipa_write_8(attrib->u.v6.next_hdr, extra);
+		ihl_ofst_meq32++;
+	}
 
 	if (attrib->attrib_mask & IPA_FLT_TYPE) {
 		if (IPA_IS_RAN_OUT_OF_EQ(ipa3_0_ihl_ofst_meq32,
@@ -2790,8 +2874,15 @@ static int ipa_fltrt_generate_hw_rule_bdy_ip6(u16 *en_rule,
 			rest);
 	}
 
-	if (attrib->attrib_mask & IPA_FLT_FRAGMENT)
+	if (ipahal_ctx->hw_type >= IPA_HW_v7_0 && attrib->attrib_mask & IPA_FLT_NEXT_HDR) {
+		*en_rule |= IPA_GET_RULE_EQ_BIT_PTRN(IPA_PROTOCOL_EQ);
+		extra = ipa_write_8(attrib->u.v6.next_hdr, extra);
+	}
+
+	if (attrib->attrib_mask & IPA_FLT_FRAGMENT) {
+		ipa_fltrt_generate_hw_rule_bdy_frag(en_rule, attrib, &extra);
 		*en_rule |= IPA_GET_RULE_EQ_BIT_PTRN(IPA_IS_FRAG);
+	}
 
 	goto done;
 
@@ -3019,7 +3110,7 @@ static int ipa_fltrt_generate_hw_rule_bdy_5_5(enum ipa_ip_type ipt,
 		extra_wrd_i = ipa_pad_to_64(extra_wrd_i);
 		sz = extra_wrd_i - extra_wrd_start;
 		IPAHAL_DBG_LOW("extra words params sz %d, buf: 0x%s, \n", sz, *buf);
-		*buf = ipa_fltrt_copy_mem(extra_wrd_start, *buf, sz);	
+		*buf = ipa_fltrt_copy_mem(extra_wrd_start, *buf, sz);
 	}
 	IPAHAL_DBG_LOW("Updated *buf 0x%s\n", *buf);
 
@@ -3783,7 +3874,7 @@ static int ipa_fltrt_generate_hw_rule_bdy_from_eq_7_0(const struct ipa_ipfltri_r
 	large_params = *rule_start + lines_to_large_params * IPA3_0_HW_TBL_HDR_WIDTH;
 
 	for (i = 0; i < num_offset_meq_128; i++) {
-		extra_words = ipa_write_8(attrib->offset_meq_128[0].offset, extra_words);
+		extra_words = ipa_write_8(attrib->offset_meq_128[i].offset, extra_words);
 		for (j = 0; j < 8; j++) {
 			ipa_write_8(attrib->offset_meq_128[i].mask[j], large_params + j);
 			ipa_write_8(attrib->offset_meq_128[i].value[j], large_params + 8 + j);
@@ -3940,8 +4031,9 @@ static inline int ipa_flt_generat_vlan_eq(
 		}
 		*en_rule |= IPA_GET_RULE_EQ_BIT_PTRN(
 			ipa3_0_ofst_meq32[*ofst_meq32]);
-		/* -6 => offset of 802_1Q tag in L2 hdr */
-		eq_atrb->offset_meq_32[*ofst_meq32].offset = 12 | 0x80;//todo: eliad fix properly
+		/* 12 => offset of 802_1Q tag in L2 hdr */
+		eq_atrb->offset_meq_32[*ofst_meq32].offset =
+			NON_IHL_EQ_OFFSET_FROM_L2(MAC_ADDR_LEN * 2);
 		/* filter vlan packets: 0x8100 TPID + required VLAN ID */
 		vlan_tag = (0x8100 << 16) | (attrib->vlan_id & 0xFFF);
 		eq_atrb->offset_meq_32[*ofst_meq32].mask = 0xFFFF0FFF;
@@ -4102,7 +4194,8 @@ static int ipa_flt_generate_eq_ip4(enum ipa_ip_type ip,
 		}
 		*en_rule |= IPA_GET_RULE_EQ_BIT_PTRN(
 			ipa3_0_ofst_meq32[ofst_meq32]);
-		eq_atrb->offset_meq_32[ofst_meq32].offset = 12 | 0x80;// todo: fix properly
+		eq_atrb->offset_meq_32[ofst_meq32].offset =
+			NON_IHL_EQ_OFFSET_FROM_L2(MAC_ADDR_LEN * 2);
 		eq_atrb->offset_meq_32[ofst_meq32].mask =
 			htons(attrib->ether_type);
 		eq_atrb->offset_meq_32[ofst_meq32].value =
@@ -4189,10 +4282,10 @@ static int ipa_flt_generate_eq_ip4(enum ipa_ip_type ip,
 			/*
 			 * 0 => Take the first word. offset of TOS in
 			 * v4 header is 1. MSB bit asserted at IHL means
-			 * to ignore packet IHL and do offset inside IPA header
+			 * to start from the IP header.
 			 */
 			eq_atrb->ihl_offset_meq_32[ihl_ofst_meq32].offset =
-				0x80;
+				IHL_EQ_OFFSET_FROM_L3(0);
 			eq_atrb->ihl_offset_meq_32[ihl_ofst_meq32].mask =
 				0xFF << 16;
 			eq_atrb->ihl_offset_meq_32[ihl_ofst_meq32].value =
@@ -4201,6 +4294,24 @@ static int ipa_flt_generate_eq_ip4(enum ipa_ip_type ip,
 			tos_done = true;
 		}
 	}
+
+	if (attrib->attrib_mask & IPA_FLT_TOS_MASKED && !tos_done) {
+		if (IPA_IS_RAN_OUT_OF_EQ(ipa3_0_ihl_ofst_meq32, ihl_ofst_meq32)) {
+			IPAHAL_ERR("ran out of ihl_meq32 eq\n");
+		} else {
+			*en_rule |= IPA_GET_RULE_EQ_BIT_PTRN(
+				ipa3_0_ihl_ofst_meq32[ihl_ofst_meq32]);
+			eq_atrb->ihl_offset_meq_32[ihl_ofst_meq32].offset =
+				IHL_EQ_OFFSET_FROM_L3(0);
+			eq_atrb->ihl_offset_meq_32[ihl_ofst_meq32].mask =
+				attrib->tos_mask << 16;
+			eq_atrb->ihl_offset_meq_32[ihl_ofst_meq32].value =
+				attrib->tos_value << 16;
+			ihl_ofst_meq32++;
+			tos_done = true;
+		}
+	}
+
 
 	if (attrib->attrib_mask & IPA_FLT_META_DATA) {
 		*en_rule |= IPA_GET_RULE_EQ_BIT_PTRN(
@@ -4555,7 +4666,8 @@ static int ipa_flt_generate_eq_ip6(enum ipa_ip_type ip,
 		}
 		*en_rule |= IPA_GET_RULE_EQ_BIT_PTRN(
 			ipa3_0_ofst_meq32[ofst_meq32]);
-		eq_atrb->offset_meq_32[ofst_meq32].offset = 12 | 0x80;// todo: fix properly
+		eq_atrb->offset_meq_32[ofst_meq32].offset =
+			NON_IHL_EQ_OFFSET_FROM_L2(MAC_ADDR_LEN * 2);
 		eq_atrb->offset_meq_32[ofst_meq32].mask =
 			htons(attrib->ether_type);
 		eq_atrb->offset_meq_32[ofst_meq32].value =
@@ -5049,8 +5161,6 @@ static int ipa_fltrt_parse_hw_rule_eq_v7_0(u8 *addr, u32 header_size,
 		atrb->tos_eq = *extra_words++;
 	if (IPA_IS_RULE_EQ_VALID(IPA_IS_PURE_ACK) && atrb->tos_eq_present)
 		atrb->tos_eq = 0;
-	if (atrb->protocol_eq_present)
-		atrb->protocol_eq = *extra_words++;
 	if (atrb->tc_eq_present)
 		IPAHAL_ERR("TC_EQ is not supported, but present in the attrib!\n");
 
@@ -5147,7 +5257,10 @@ static int ipa_fltrt_parse_hw_rule_eq_v7_0(u8 *addr, u32 header_size,
 		large_params += 4;
 	}
 
-	if (ipahal_ctx->hw_type >= IPA_HW_v6_0 && atrb->ipv4_frag_eq_present)
+	if (atrb->protocol_eq_present)
+		atrb->protocol_eq = *extra_words++;
+
+	if (atrb->ipv4_frag_eq_present)
 		atrb->is_frag_encoding = *extra_words++;
 
 	IPAHAL_DBG_LOW("before rule alignment large_params=0x%pK\n", large_params);
@@ -5375,6 +5488,12 @@ static int ipa_rt_parse_hw_rule_ipav7_0(u8 *addr, struct ipahal_rt_rule_entry *r
 	rule->cnt_idx = rule_hdr->stats_cnt_idx;
 	rule->id = rule_hdr->rule_id;
 	rule->close_aggr_irq_mod = rule_hdr->close_aggr_irq_mod;
+	rule->ttl_update = rule_hdr->ttl_update;
+	rule->qos_class = rule_hdr->shaping_traffic_class;
+	rule->skip_ingress = rule_hdr->ingress_pol_dis;
+	rule->esp_after_udp = rule_hdr->esp_after_udp;
+	rule->hpc_fetch_len = rule_hdr->hpc_fetch_len;
+	rule->rule_type = rule_hdr->rule_type;
 
 	atrb->rule_eq_bitmap = rule_hdr->en_rule & 0xFFFF; // todo: handle ipa7 added bits
 
